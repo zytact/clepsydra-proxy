@@ -46,7 +46,7 @@ Proof:
 - The list entry carries the fields above.
 - All five mutations answer 409.
 - `$AUTH_DIR` holds no `antigravity-cli` file.
-- `/v1/models` returns `{"data":[]}`, and the chat request is a 400 `unknown provider for model`.
+- `/v1/models` gains nothing from it: `{"data":[]}` when it is the only account, and only the other accounts' models (such as `owned_by: anthropic` from fake Claude accounts) otherwise. The chat request is a 400 `unknown provider for model`.
 - After `--corrupt` and `--remove`, the credential leaves the list within a minute, and the log shows `unreadable` and `absent`.
 
 For `api-call`, point it at a local listener (the PR 1 branch's `quota-stub.py`, or any HTTP server) with the credential's `auth_index` and `"header":{"Authorization":"Bearer $TOKEN$"}`. Proof is `status_code: 200` and the listener seeing the request.

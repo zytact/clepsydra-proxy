@@ -25,4 +25,4 @@ Proof: the response is `{"latest-version":"<tag>"}` naming a `zytact/clepsydra-p
 
 - `GET /config` serves the persisted v8 document, so `management.panel-github-repository` is absent from a config that never sets it, even though parsing fills in `https://github.com/zytact/clepsydra`. Prove the default from `internal/config/config_defaults.go` and `internal/managementasset/updater.go`, or set the key explicitly to prove the override.
 - `launch.sh` sets `disable-control-panel: true`, so the instance never downloads the panel. Drive the panel download with a separate config only when the change touches it.
-- Neither fork repo has a published release right now, so a control-panel-enabled run logs a release fetch failure instead of downloading a panel.
+- Both forks publish releases (`v8.1.0-clepsydra.1` was the proxy's latest on 2026-11-29), so `latest-version` answers 200 with a `-clepsydra.<n>` tag, and a control-panel-enabled run downloads the `zytact/clepsydra` panel.
