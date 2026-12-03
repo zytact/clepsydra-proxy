@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.1.8-clepsydra.4](https://github.com/zytact/clepsydra-proxy/compare/v8.1.8-clepsydra.3...v8.1.8-clepsydra.4) (2026-12-03)
+
+
+### Bug Fixes
+
+* **antigravity:** stop agy usage polls from starting agy's updater ([8c42295](https://github.com/zytact/clepsydra-proxy/commit/8c42295d6f3189ca88df95fd0578ed2533ded3ee))
+* **antigravity:** stop the black console flash every 15 minutes on Windows ([6ca93b4](https://github.com/zytact/clepsydra-proxy/commit/6ca93b45aa4adbc3eacd502e1a6b3260e758a01d))
+
 ## [8.1.8-clepsydra.3](https://github.com/zytact/clepsydra-proxy/compare/v8.1.8-clepsydra.2...v8.1.8-clepsydra.3) (2026-12-03)
 
 
