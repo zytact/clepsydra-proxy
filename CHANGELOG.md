@@ -1,5 +1,19 @@
 # Changelog
 
+## [8.1.8-clepsydra.2](https://github.com/zytact/clepsydra-proxy/compare/v8.1.8-clepsydra.1...v8.1.8-clepsydra.2) (2026-12-03)
+
+
+### Features
+
+* **antigravity:** read the CLI login's quota from agy usage ([7c9c08a](https://github.com/zytact/clepsydra-proxy/commit/7c9c08a14035d38d0a25c826f60678bb536c8f8c))
+* **antigravity:** read the CLI login's quota from agy usage instead of its token ([e49961c](https://github.com/zytact/clepsydra-proxy/commit/e49961c2e5804d1425a2c03ff008ee34000a1e16))
+
+
+### Bug Fixes
+
+* **antigravity:** keep the token-less CLI login out of refresh and off the reload path ([56241e8](https://github.com/zytact/clepsydra-proxy/commit/56241e86d0456ccbf4bf1f7bf3eaa84ddc61b805))
+* **antigravity:** never run agy on the config reload path ([164441e](https://github.com/zytact/clepsydra-proxy/commit/164441e39ad8c11f7fbab3bcd70e3b6a31367485))
+
 ## 8.1.8-clepsydra.1 (2026-11-29)
 
 
