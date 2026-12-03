@@ -76,4 +76,4 @@ mkdir -p "$EVIDENCE"
 .agents/skills/verify-clepsydra-proxy/scripts/cleanup.sh
 ```
 
-It kills the process group `launch.sh` recorded and removes `run/`, `session.env` and `proxy.out`. The built binary in `bin/` stays for the next run, and evidence under `~/.cache/verify-clepsydra-proxy/evidence/` stays.
+It kills the process group `launch.sh` recorded and removes `run/`, `agy/`, `home/`, `session.env` and `proxy.out`, so no fake agy carries over into the next run. The built binary in `bin/` stays for the next run, and evidence under `~/.cache/verify-clepsydra-proxy/evidence/` stays.
