@@ -80,6 +80,7 @@ func TestQuotaOnlyCredentialRejectsMutations(t *testing.T) {
 		"status":   serveQuotaOnly(h.PatchAuthFileStatus, http.MethodPatch, "/v8/management/credentials/status", `{"name":"antigravity-cli","disabled":true}`),
 		"fields":   serveQuotaOnly(h.PatchAuthFileFields, http.MethodPatch, "/v8/management/credentials/fields", `{"name":"antigravity-cli","note":"x"}`),
 		"relogin":  serveQuotaOnly(h.StartOAuthV8, http.MethodGet, "/v8/management/oauth/auth-url?provider=antigravity&name=antigravity-cli", ""),
+		"refresh":  serveQuotaOnly(h.RefreshAuthFiles, http.MethodPost, "/v8/management/credentials/refresh?name=antigravity-cli", ""),
 	} {
 		if rec.Code != http.StatusConflict {
 			t.Errorf("%s status %d, want %d: %s", name, rec.Code, http.StatusConflict, rec.Body.String())

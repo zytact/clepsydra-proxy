@@ -13,10 +13,7 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-const (
-	antigravityCLILoginSource  = "antigravity-cli"
-	antigravityCLIPollInterval = time.Minute
-)
+const antigravityCLIPollInterval = time.Minute
 
 type antigravityCLIUsageReader func(ctx context.Context) (antigravity.CLIUsage, error)
 
@@ -69,23 +66,32 @@ func (s *Service) latestAntigravityCLIUsage() *antigravity.CLIUsageSnapshot {
 }
 
 func (l *antigravityCLILoginLoop) sync(ctx context.Context) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	s := l.service
 	if s == nil || s.coreManager == nil || ctx.Err() != nil {
 		return
 	}
-	_, exists := s.coreManager.GetByID(antigravityCLILoginSource)
 	if !s.antigravityCLILoginEnabled() {
-		l.remove(ctx, exists)
-		l.report(antigravityCLILoginDisabled, nil)
+		l.apply(ctx, antigravity.CLIUsage{}, nil)
 		return
 	}
 	usage, errRead := l.read(ctx)
 	if ctx.Err() != nil {
 		return
 	}
-	if errors.Is(errRead, antigravity.ErrCLISignedOut) {
+	l.apply(ctx, usage, errRead)
+}
+
+func (l *antigravityCLILoginLoop) apply(ctx context.Context, usage antigravity.CLIUsage, errRead error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	s := l.service
+	_, exists := s.coreManager.GetByID(antigravity.CLILoginSource)
+	if !s.antigravityCLILoginEnabled() {
+		l.remove(ctx, exists)
+		l.report(antigravityCLILoginDisabled, nil)
+		return
+	}
+	if errors.Is(errRead, antigravity.ErrNoCLILogin) {
 		l.remove(ctx, exists)
 		l.report(antigravityCLILoginAbsent, nil)
 		return
@@ -99,7 +105,7 @@ func (l *antigravityCLILoginLoop) sync(ctx context.Context) {
 		l.report(antigravityCLILoginReady, nil)
 	}
 	if !exists {
-		s.handleAuthUpdate(ctx, watcher.AuthUpdate{Action: watcher.AuthUpdateActionAdd, ID: antigravityCLILoginSource, Auth: newAntigravityCLIAuth(now)})
+		s.handleAuthUpdate(ctx, watcher.AuthUpdate{Action: watcher.AuthUpdateActionAdd, ID: antigravity.CLILoginSource, Auth: newAntigravityCLIAuth(now)})
 	}
 }
 
@@ -108,7 +114,7 @@ func (l *antigravityCLILoginLoop) remove(ctx context.Context, exists bool) {
 	if !exists {
 		return
 	}
-	l.service.handleAuthUpdate(ctx, watcher.AuthUpdate{Action: watcher.AuthUpdateActionDelete, ID: antigravityCLILoginSource})
+	l.service.handleAuthUpdate(ctx, watcher.AuthUpdate{Action: watcher.AuthUpdateActionDelete, ID: antigravity.CLILoginSource})
 }
 
 func (s *Service) antigravityCLILoginEnabled() bool {
@@ -131,14 +137,14 @@ func (l *antigravityCLILoginLoop) report(state antigravityCLILoginState, err err
 
 func newAntigravityCLIAuth(now time.Time) *coreauth.Auth {
 	return &coreauth.Auth{
-		ID:        antigravityCLILoginSource,
+		ID:        antigravity.CLILoginSource,
 		Provider:  "antigravity",
 		Label:     "Antigravity CLI",
 		Status:    coreauth.StatusActive,
 		QuotaOnly: true,
 		Attributes: map[string]string{
 			coreauth.AttributeRuntimeOnly: "true",
-			coreauth.AttributeLoginSource: antigravityCLILoginSource,
+			coreauth.AttributeLoginSource: antigravity.CLILoginSource,
 		},
 		Metadata:  map[string]any{"type": "antigravity"},
 		CreatedAt: now,

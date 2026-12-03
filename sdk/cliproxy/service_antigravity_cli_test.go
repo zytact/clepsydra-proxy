@@ -39,23 +39,23 @@ func TestAntigravityCLILoginLoopTracksTheCLI(t *testing.T) {
 	ctx := context.Background()
 
 	loop.sync(ctx)
-	auth, ok := svc.coreManager.GetByID(antigravityCLILoginSource)
-	if !ok || !auth.QuotaOnly || auth.Provider != "antigravity" || auth.Attributes[coreauth.AttributeLoginSource] != antigravityCLILoginSource {
+	auth, ok := svc.coreManager.GetByID(antigravity.CLILoginSource)
+	if !ok || !auth.QuotaOnly || auth.Provider != "antigravity" || auth.Attributes[coreauth.AttributeLoginSource] != antigravity.CLILoginSource {
 		t.Fatalf("registered auth = %+v", auth)
 	}
 	if auth.CurrentAccessToken() != "" || auth.MetadataString("refresh_token") != "" {
 		t.Fatal("CLI auth carries a token")
 	}
-	if models := registry.GetGlobalRegistry().GetModelsForClient(antigravityCLILoginSource); len(models) != 0 {
+	if models := registry.GetGlobalRegistry().GetModelsForClient(antigravity.CLILoginSource); len(models) != 0 {
 		t.Fatalf("quota-only auth registered models %v", models)
 	}
 	if snapshot := svc.latestAntigravityCLIUsage(); snapshot == nil || snapshot.Err != "" || len(snapshot.Usage.Groups) != 1 {
 		t.Fatalf("snapshot = %+v", snapshot)
 	}
 
-	fake.err = antigravity.ErrCLISignedOut
+	fake.err = antigravity.ErrNoCLILogin
 	loop.sync(ctx)
-	if _, ok = svc.coreManager.GetByID(antigravityCLILoginSource); ok {
+	if _, ok = svc.coreManager.GetByID(antigravity.CLILoginSource); ok {
 		t.Fatal("auth kept after the CLI signed out")
 	}
 	if snapshot := svc.latestAntigravityCLIUsage(); snapshot != nil {
@@ -68,7 +68,7 @@ func TestAntigravityCLILoginLoopKeepsTheEntryWhenUsageFails(t *testing.T) {
 	svc, loop := newAntigravityCLILoop(&config.Config{}, fake)
 
 	loop.sync(context.Background())
-	if _, ok := svc.coreManager.GetByID(antigravityCLILoginSource); !ok {
+	if _, ok := svc.coreManager.GetByID(antigravity.CLILoginSource); !ok {
 		t.Fatal("auth missing while agy is signed in but failing")
 	}
 	if snapshot := svc.latestAntigravityCLIUsage(); snapshot == nil || snapshot.Err != "agy usage: network down" {
@@ -92,7 +92,7 @@ func TestAntigravityCLILoginLoopHonorsConfigToggle(t *testing.T) {
 	svc, loop := newAntigravityCLILoop(&config.Config{Antigravity: config.AntigravityConfig{CLILoginQuota: &disabled}}, fake)
 
 	loop.sync(context.Background())
-	if _, ok := svc.coreManager.GetByID(antigravityCLILoginSource); ok {
+	if _, ok := svc.coreManager.GetByID(antigravity.CLILoginSource); ok {
 		t.Fatal("auth registered while cli-login-quota is false")
 	}
 	if fake.reads != 0 {
@@ -110,7 +110,7 @@ func TestAntigravityCLILoginBypassesTheWatcher(t *testing.T) {
 	}})
 
 	loop.sync(context.Background())
-	fake.err = antigravity.ErrCLISignedOut
+	fake.err = antigravity.ErrNoCLILogin
 	loop.sync(context.Background())
 	if watcherDispatches != 0 {
 		t.Fatalf("watcher received %d CLI login updates", watcherDispatches)
@@ -139,7 +139,7 @@ func TestAntigravityCLILoginLeavesAsSoonAsConfigTurnsItOff(t *testing.T) {
 	svc, loop := newAntigravityCLILoop(&config.Config{}, fake)
 	svc.antigravityCLILoop.Store(loop)
 	loop.sync(context.Background())
-	if _, ok := svc.coreManager.GetByID(antigravityCLILoginSource); !ok {
+	if _, ok := svc.coreManager.GetByID(antigravity.CLILoginSource); !ok {
 		t.Fatal("auth not registered")
 	}
 
@@ -147,7 +147,7 @@ func TestAntigravityCLILoginLeavesAsSoonAsConfigTurnsItOff(t *testing.T) {
 	cfg := &config.Config{Antigravity: config.AntigravityConfig{CLILoginQuota: &disabled}}
 	svc.cfg = cfg
 	svc.applyAntigravityCLILoginConfig(context.Background(), cfg)
-	if _, ok := svc.coreManager.GetByID(antigravityCLILoginSource); ok {
+	if _, ok := svc.coreManager.GetByID(antigravity.CLILoginSource); ok {
 		t.Fatal("auth kept after cli-login-quota was turned off")
 	}
 	if svc.latestAntigravityCLIUsage() != nil {

@@ -61,6 +61,10 @@ func (h *Handler) RefreshAuthFiles(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "auth file not found"})
 		return
 	}
+	if targetAuth.QuotaOnly {
+		c.JSON(http.StatusConflict, gin.H{"error": errQuotaOnlyAuth.Error()})
+		return
+	}
 
 	refreshed, err := h.authManager.ForceRefreshAuth(ctx, targetAuth.ID)
 	if err != nil {

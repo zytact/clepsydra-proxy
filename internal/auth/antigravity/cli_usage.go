@@ -13,9 +13,14 @@ import (
 	"github.com/MoeForge/moego/json"
 )
 
-var ErrCLISignedOut = errors.New("antigravity cli is not installed or not signed in")
+const CLILoginSource = "antigravity-cli"
 
-const cliUsageTimeout = time.Minute
+var ErrNoCLILogin = errors.New("antigravity cli is not installed or not signed in")
+
+const (
+	cliUsageTimeout   = time.Minute
+	cliUsageWaitDelay = 5 * time.Second
+)
 
 type CLIUsageBucket struct {
 	BucketID          string  `json:"bucketId"`
@@ -103,26 +108,29 @@ func meaningfulResetTime(raw string) string {
 func ReadCLIUsage(ctx context.Context) (CLIUsage, error) {
 	agy, errLook := exec.LookPath("agy")
 	if errLook != nil {
-		return CLIUsage{}, ErrCLISignedOut
+		return CLIUsage{}, ErrNoCLILogin
+	}
+	home, errHome := os.UserHomeDir()
+	if errHome != nil {
+		return CLIUsage{}, fmt.Errorf("agy usage: resolve home directory: %w", errHome)
 	}
 	runCtx, cancel := context.WithTimeout(ctx, cliUsageTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, agy, "usage", "--json")
-	if home, errHome := os.UserHomeDir(); errHome == nil {
-		cmd.Dir = home
-	}
+	cmd.Dir = home
+	cmd.WaitDelay = cliUsageWaitDelay
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, errRun := cmd.Output()
 	if errRun != nil {
 		message := strings.TrimSpace(stderr.String())
 		if strings.Contains(message, "Please sign in") {
-			return CLIUsage{}, ErrCLISignedOut
+			return CLIUsage{}, ErrNoCLILogin
 		}
 		if message == "" {
-			message = errRun.Error()
+			return CLIUsage{}, fmt.Errorf("agy usage: %w", errRun)
 		}
-		return CLIUsage{}, fmt.Errorf("agy usage: %s", message)
+		return CLIUsage{}, fmt.Errorf("agy usage: %s: %w", message, errRun)
 	}
 	return ParseCLIUsage(stdout)
 }

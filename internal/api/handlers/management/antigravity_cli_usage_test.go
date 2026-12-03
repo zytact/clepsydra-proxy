@@ -20,7 +20,7 @@ func TestGetAntigravityCLIUsage(t *testing.T) {
 		status   int
 		body     string
 	}{
-		"never read": {nil, http.StatusNotFound, `{"error":"antigravity cli usage has not been read"}`},
+		"never read": {nil, http.StatusServiceUnavailable, `{"error":"antigravity cli usage has not been read"}`},
 		"failed":     {&antigravity.CLIUsageSnapshot{Err: "agy usage: boom", At: at}, http.StatusBadGateway, `{"error":"agy usage: boom","fetched_at":"2026-12-03T06:00:00Z"}`},
 		"read": {&antigravity.CLIUsageSnapshot{Usage: usage, At: at}, http.StatusOK,
 			`{"fetched_at":"2026-12-03T06:00:00Z","groups":[{"displayName":"Gemini Models","buckets":[{"bucketId":"gemini-5h","window":"5h","remainingFraction":0.5,"resetTime":"2026-12-03T11:06:55Z"}]}]}`},

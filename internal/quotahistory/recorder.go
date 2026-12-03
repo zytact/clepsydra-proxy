@@ -26,8 +26,6 @@ const (
 	claudeUsageURL       = "https://api.anthropic.com/api/oauth/usage"
 	codexUsageURL        = "https://chatgpt.com/backend-api/wham/usage"
 	antigravityQuotaPath = "/" + antigravity.APIVersion + ":retrieveUserQuotaSummary"
-
-	antigravityCLILoginSource = "antigravity-cli"
 )
 
 type usageSource struct {
@@ -188,7 +186,7 @@ func (r *Recorder) read(ctx context.Context, account *auth.Auth, source usageSou
 }
 
 func (r *Recorder) readWindows(ctx context.Context, account *auth.Auth, source usageSource, at time.Time) ([]Window, error) {
-	if account.Attributes[auth.AttributeLoginSource] == antigravityCLILoginSource {
+	if account.Attributes[auth.AttributeLoginSource] == antigravity.CLILoginSource {
 		return r.antigravityCLIWindows()
 	}
 	token := account.CurrentAccessToken()

@@ -111,3 +111,14 @@ func TestQuotaOnlySurvivesCopies(t *testing.T) {
 		}
 	}
 }
+
+func TestQuotaOnlyAuthIsNeverRefreshed(t *testing.T) {
+	now := time.Now()
+	auth := &Auth{ID: "antigravity-cli", Provider: "antigravity", Status: StatusActive, QuotaOnly: true, Metadata: map[string]any{"type": "antigravity"}}
+	if _, scheduled := nextRefreshCheckAt(now, auth, refreshCheckInterval); scheduled {
+		t.Fatal("quota-only auth scheduled for auto-refresh")
+	}
+	if NewManager(nil, nil, nil).shouldRefresh(auth, now) {
+		t.Fatal("quota-only auth due for refresh")
+	}
+}
