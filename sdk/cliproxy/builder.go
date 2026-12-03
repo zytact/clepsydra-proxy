@@ -9,6 +9,7 @@ import (
 
 	configaccess "github.com/router-for-me/CLIProxyAPI/v8/internal/access/config_access"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/api"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/watcher"
@@ -26,7 +27,7 @@ type Builder struct {
 	// cfg holds the application configuration.
 	cfg *config.Config
 
-	antigravityCLILogin antigravityCLILoginDeps
+	antigravityCLIRead antigravityCLIUsageReader
 
 	// configPath is the path to the configuration file.
 	configPath string
@@ -216,7 +217,7 @@ func (b *Builder) WithLocalManagementPassword(password string) *Builder {
 }
 
 func (b *Builder) WithAntigravityCLILogin() *Builder {
-	b.antigravityCLILogin = defaultAntigravityCLILoginDeps()
+	b.antigravityCLIRead = antigravity.ReadCLIUsage
 	return b
 }
 
@@ -347,7 +348,7 @@ func (b *Builder) Build() (*Service, error) {
 		discoveryManager:      newDiscoveryAdvertiserManager(),
 		appliedRoutingState:   appliedRoutingState,
 		serverOptions:         append([]api.ServerOption(nil), b.serverOptions...),
-		antigravityCLILogin:   b.antigravityCLILogin,
+		antigravityCLIRead:    b.antigravityCLIRead,
 	}
 	service.proxyPoolPublisher = helps.RegisterProxyPoolPublisher()
 	helps.AdvanceProxyPoolGeneration(service.proxyPoolPublisher, service.cfg)
@@ -360,6 +361,7 @@ func (b *Builder) Build() (*Service, error) {
 	service.serverOptions = append(service.serverOptions,
 		api.WithPostAuthPersistHook(service.runtimeAuthSyncHook()),
 		api.WithPluginHost(pluginHost),
+		api.WithAntigravityCLIUsage(service.latestAntigravityCLIUsage),
 		api.WithConfigReloadHook(func(_ context.Context, _ *config.Config) {
 			service.reloadConfigFromWatcher()
 		}),

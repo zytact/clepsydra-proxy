@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/logging"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost"
@@ -28,6 +29,7 @@ type serverOptionConfig struct {
 	pluginHost            *pluginhost.Host
 	configReloadHook      func(context.Context, *config.Config)
 	exampleAPIKeySafeMode bool
+	antigravityCLIUsage   func() *antigravity.CLIUsageSnapshot
 }
 
 // ServerOption customises HTTP server construction.
@@ -144,5 +146,11 @@ func WithConfigReloadHook(hook func(context.Context, *config.Config)) ServerOpti
 func WithExampleAPIKeySafeMode() ServerOption {
 	return func(cfg *serverOptionConfig) {
 		cfg.exampleAPIKeySafeMode = true
+	}
+}
+
+func WithAntigravityCLIUsage(latest func() *antigravity.CLIUsageSnapshot) ServerOption {
+	return func(cfg *serverOptionConfig) {
+		cfg.antigravityCLIUsage = latest
 	}
 }

@@ -572,11 +572,7 @@ func (e *AntigravityExecutor) fetchAntigravityProjectID(ctx context.Context, aut
 	httpClient, cleanup := newAntigravityProjectDiscoveryHTTPClient(acquisitionCtx, e.cfg, auth)
 	defer cleanup()
 	tracedClient := helps.WithAntigravityHTTPClientTrace(httpClient, auth, "project_discovery")
-	discover := sdkAuth.FetchAntigravityProjectID
-	if auth.QuotaOnly {
-		discover = sdkAuth.LookupAntigravityProjectID
-	}
-	projectID, errFetch := discover(acquisitionCtx, token, tracedClient)
+	projectID, errFetch := sdkAuth.FetchAntigravityProjectID(acquisitionCtx, token, tracedClient)
 	if errFetch != nil {
 		cliproxyexecutor.MarkUpstreamAttempt(ctx)
 		return "", errFetch

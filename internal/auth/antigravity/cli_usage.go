@@ -1,0 +1,139 @@
+package antigravity
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/MoeForge/moego/json"
+)
+
+const CLILoginSource = "antigravity-cli"
+
+var (
+	ErrNoCLILogin      = errors.New("antigravity cli is not installed or not signed in")
+	ErrCLIUsageNotRead = errors.New("antigravity cli usage has not been read")
+)
+
+const (
+	cliUsageTimeout   = time.Minute
+	cliUsageWaitDelay = 5 * time.Second
+)
+
+type CLIUsageBucket struct {
+	BucketID          string  `json:"bucketId"`
+	DisplayName       string  `json:"displayName,omitempty"`
+	Description       string  `json:"description,omitempty"`
+	Window            string  `json:"window,omitempty"`
+	RemainingFraction float64 `json:"remainingFraction"`
+	ResetTime         string  `json:"resetTime,omitempty"`
+}
+
+type CLIUsageGroup struct {
+	DisplayName string           `json:"displayName"`
+	Description string           `json:"description,omitempty"`
+	Buckets     []CLIUsageBucket `json:"buckets"`
+}
+
+type CLIUsage struct {
+	Groups []CLIUsageGroup `json:"groups"`
+}
+
+type CLIUsageSnapshot struct {
+	Usage CLIUsage
+	Err   string
+	At    time.Time
+}
+
+type cliUsageOutput struct {
+	Command struct {
+		Data struct {
+			Groups []struct {
+				Name        string `json:"name"`
+				Description string `json:"description"`
+				Buckets     []struct {
+					ID                string   `json:"id"`
+					Name              string   `json:"name"`
+					Description       string   `json:"description"`
+					Window            string   `json:"window"`
+					RemainingFraction *float64 `json:"remaining_fraction"`
+					ResetTime         string   `json:"reset_time"`
+				} `json:"buckets"`
+			} `json:"groups"`
+		} `json:"data"`
+	} `json:"command"`
+}
+
+func ParseCLIUsage(raw []byte) (CLIUsage, error) {
+	var output cliUsageOutput
+	if errUnmarshal := json.Unmarshal(raw, &output); errUnmarshal != nil {
+		return CLIUsage{}, fmt.Errorf("parse agy usage: %w", errUnmarshal)
+	}
+	usage := CLIUsage{Groups: []CLIUsageGroup{}}
+	for _, rawGroup := range output.Command.Data.Groups {
+		group := CLIUsageGroup{DisplayName: rawGroup.Name, Description: rawGroup.Description, Buckets: []CLIUsageBucket{}}
+		for _, rawBucket := range rawGroup.Buckets {
+			if rawBucket.ID == "" || rawBucket.RemainingFraction == nil {
+				continue
+			}
+			group.Buckets = append(group.Buckets, CLIUsageBucket{
+				BucketID:          rawBucket.ID,
+				DisplayName:       rawBucket.Name,
+				Description:       rawBucket.Description,
+				Window:            rawBucket.Window,
+				RemainingFraction: *rawBucket.RemainingFraction,
+				ResetTime:         meaningfulResetTime(rawBucket.ResetTime),
+			})
+		}
+		if len(group.Buckets) > 0 {
+			usage.Groups = append(usage.Groups, group)
+		}
+	}
+	if len(usage.Groups) == 0 {
+		return CLIUsage{}, errors.New("agy usage returned no quota buckets")
+	}
+	return usage, nil
+}
+
+func meaningfulResetTime(raw string) string {
+	parsed, errParse := time.Parse(time.RFC3339, raw)
+	if errParse != nil || parsed.Unix() <= 0 {
+		return ""
+	}
+	return raw
+}
+
+func ReadCLIUsage(ctx context.Context) (CLIUsage, error) {
+	agy, errLook := exec.LookPath("agy")
+	if errLook != nil {
+		return CLIUsage{}, ErrNoCLILogin
+	}
+	home, errHome := os.UserHomeDir()
+	if errHome != nil {
+		return CLIUsage{}, fmt.Errorf("agy usage: resolve home directory: %w", errHome)
+	}
+	runCtx, cancel := context.WithTimeout(ctx, cliUsageTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(runCtx, agy, "usage", "--json")
+	cmd.Dir = home
+	cmd.WaitDelay = cliUsageWaitDelay
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdout, errRun := cmd.Output()
+	if errRun != nil {
+		message := strings.TrimSpace(stderr.String())
+		if strings.Contains(message, "Please sign in") {
+			return CLIUsage{}, ErrNoCLILogin
+		}
+		if message == "" {
+			return CLIUsage{}, fmt.Errorf("agy usage: %w", errRun)
+		}
+		return CLIUsage{}, fmt.Errorf("agy usage: %s: %w", message, errRun)
+	}
+	return ParseCLIUsage(stdout)
+}

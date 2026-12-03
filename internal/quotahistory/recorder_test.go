@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
@@ -46,7 +47,7 @@ func TestPollRecordsEachEnabledAccount(t *testing.T) {
 		{ID: "codex-b.json", Provider: "codex", Metadata: map[string]any{"access_token": "token-b"}},
 		{ID: "claude-off.json", Provider: "claude", Disabled: true, Metadata: map[string]any{"access_token": "token-c"}},
 		{ID: "gemini.json", Provider: "gemini", Metadata: map[string]any{"access_token": "token-d"}},
-	}, store, func() string { return "" })
+	}, store, func() string { return "" }, nil)
 	recorder.now = func() time.Time { return now }
 	recorder.sources = withURLs(map[string]string{"claude": server.URL, "codex": limited.URL})
 
@@ -84,7 +85,7 @@ func TestPollRecordsExpiredTokenWithoutRequest(t *testing.T) {
 		ID:       "claude-a.json",
 		Provider: "claude",
 		Metadata: map[string]any{"access_token": "old", "expired": now.Add(-time.Hour).Format(time.RFC3339)},
-	}}, store, func() string { return "" })
+	}}, store, func() string { return "" }, nil)
 	recorder.now = func() time.Time { return now }
 	recorder.sources = withURLs(map[string]string{"claude": server.URL})
 
@@ -129,7 +130,7 @@ func pollAntigravity(t *testing.T, account *auth.Auth, urls ...string) Reading {
 	t.Helper()
 	now := time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
 	store := NewStore(t.TempDir())
-	recorder := NewRecorder(staticAuths{account}, store, func() string { return "" })
+	recorder := NewRecorder(staticAuths{account}, store, func() string { return "" }, nil)
 	recorder.now = func() time.Time { return now }
 	source := defaultSources()["antigravity"]
 	if len(urls) > 0 {
@@ -242,5 +243,49 @@ func TestPollUsesOnlyTheCustomBaseURL(t *testing.T) {
 
 	if gotPath != "/v1internal:retrieveUserQuotaSummary" || reading.Error != "usage request returned status 503" {
 		t.Fatalf("path %q, reading = %+v", gotPath, reading)
+	}
+}
+
+func TestPollReadsTheAntigravityCLILoginFromAgyUsage(t *testing.T) {
+	upstreamCalls := 0
+	upstream := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { upstreamCalls++ }))
+	defer upstream.Close()
+	now := time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC)
+	reset := "2026-12-03T11:06:55Z"
+	account := &auth.Auth{ID: "antigravity-cli", Provider: "antigravity", Attributes: map[string]string{auth.AttributeLoginSource: "antigravity-cli"}}
+	for name, tc := range map[string]struct {
+		snapshot  *antigravity.CLIUsageSnapshot
+		wantError string
+	}{
+		"read": {snapshot: &antigravity.CLIUsageSnapshot{At: now, Usage: antigravity.CLIUsage{Groups: []antigravity.CLIUsageGroup{{
+			DisplayName: "Gemini Models",
+			Buckets:     []antigravity.CLIUsageBucket{{BucketID: "gemini-5h", Window: "5h", RemainingFraction: 0.25, ResetTime: reset}},
+		}}}}},
+		"failed":     {snapshot: &antigravity.CLIUsageSnapshot{At: now, Err: "agy usage: boom"}, wantError: "agy usage: boom"},
+		"never read": {wantError: "antigravity cli usage has not been read"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := NewStore(t.TempDir())
+			recorder := NewRecorder(staticAuths{account}, store, func() string { return "" }, func() *antigravity.CLIUsageSnapshot { return tc.snapshot })
+			recorder.now = func() time.Time { return now }
+			source := defaultSources()["antigravity"]
+			source.urls = fixedURLs(upstream.URL)
+			recorder.sources = map[string]usageSource{"antigravity": source}
+			recorder.Poll(context.Background())
+			readings, errSince := store.Since(now.Add(-time.Minute))
+			if errSince != nil || len(readings) != 1 {
+				t.Fatalf("readings = %+v, %v", readings, errSince)
+			}
+			reading := readings[0]
+			if reading.Error != tc.wantError {
+				t.Fatalf("error = %q, want %q", reading.Error, tc.wantError)
+			}
+			if tc.wantError == "" && (len(reading.Windows) != 1 || reading.Windows[0].ID != "gemini-5h" || reading.Windows[0].UsedPercent != 75 || reading.Windows[0].ResetsAt == nil) {
+				t.Fatalf("windows = %+v", reading.Windows)
+			}
+		})
+	}
+	if upstreamCalls != 0 {
+		t.Fatalf("recorder called the quota endpoint %d times for the CLI login", upstreamCalls)
 	}
 }

@@ -110,20 +110,22 @@ type AuthLister interface {
 }
 
 type Recorder struct {
-	auths       AuthLister
-	store       *Store
-	globalProxy func() string
-	now         func() time.Time
-	sources     map[string]usageSource
+	auths               AuthLister
+	store               *Store
+	globalProxy         func() string
+	antigravityCLIUsage func() *antigravity.CLIUsageSnapshot
+	now                 func() time.Time
+	sources             map[string]usageSource
 }
 
-func NewRecorder(auths AuthLister, store *Store, globalProxy func() string) *Recorder {
+func NewRecorder(auths AuthLister, store *Store, globalProxy func() string, antigravityCLIUsage func() *antigravity.CLIUsageSnapshot) *Recorder {
 	return &Recorder{
-		auths:       auths,
-		store:       store,
-		globalProxy: globalProxy,
-		now:         time.Now,
-		sources:     defaultSources(),
+		auths:               auths,
+		store:               store,
+		globalProxy:         globalProxy,
+		antigravityCLIUsage: antigravityCLIUsage,
+		now:                 time.Now,
+		sources:             defaultSources(),
 	}
 }
 
@@ -184,6 +186,9 @@ func (r *Recorder) read(ctx context.Context, account *auth.Auth, source usageSou
 }
 
 func (r *Recorder) readWindows(ctx context.Context, account *auth.Auth, source usageSource, at time.Time) ([]Window, error) {
+	if account.Attributes[auth.AttributeLoginSource] == antigravity.CLILoginSource {
+		return r.antigravityCLIWindows()
+	}
 	token := account.CurrentAccessToken()
 	if token == "" {
 		return nil, fmt.Errorf("no access token")
@@ -209,6 +214,24 @@ func (r *Recorder) readWindows(ctx context.Context, account *auth.Auth, source u
 		}
 	}
 	return nil, errFirst
+}
+
+func (r *Recorder) antigravityCLIWindows() ([]Window, error) {
+	var snapshot *antigravity.CLIUsageSnapshot
+	if r.antigravityCLIUsage != nil {
+		snapshot = r.antigravityCLIUsage()
+	}
+	if snapshot == nil {
+		return nil, antigravity.ErrCLIUsageNotRead
+	}
+	if snapshot.Err != "" {
+		return nil, errors.New(snapshot.Err)
+	}
+	body, errMarshal := json.Marshal(snapshot.Usage)
+	if errMarshal != nil {
+		return nil, fmt.Errorf("encode antigravity cli usage: %w", errMarshal)
+	}
+	return parseAntigravityQuota(body)
 }
 
 func (r *Recorder) readURL(ctx context.Context, account *auth.Auth, source usageSource, url, token string, payload []byte, at time.Time) ([]Window, error) {
