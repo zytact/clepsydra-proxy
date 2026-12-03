@@ -6,6 +6,7 @@ While the Antigravity CLI (`agy`) on the proxy's machine is signed in, the proxy
 
 - A loop runs `agy usage --json` once at startup and then every 60 seconds, from the user's home directory as its working directory. agy treats a `\\wsl.localhost` working directory as WSL and then can't find its Windows login, which is why the directory is fixed.
 - The loop runs the `agy` on `PATH`. If there is none, it runs agy's default install, `~/.local/bin/agy` or `%LOCALAPPDATA%\agy\bin\agy.exe` on Windows, so a proxy started by systemd, launchd or a tray app still finds it. On Windows agy runs with `CREATE_NO_WINDOW`, so a proxy without a console doesn't flash a window every minute. Linux can't drive that part; `internal/auth/antigravity/cli_usage_windows.go` holds it.
+- agy runs with `AGY_CLI_DISABLE_AUTO_UPDATE=true` in its environment. Without it, about every 15 minutes one of the polls makes agy start its background updater, which on Windows opens a visible console window for its own `agy --version` child that `CREATE_NO_WINDOW` doesn't reach. agy logs `Auto-update disabled via environment variable AGY_CLI_DISABLE_AUTO_UPDATE` for `true` and ignores `1`. The user's own agy runs still update.
 - No `agy` at either place, or `Please sign in` on its stderr, removes `antigravity-cli` and the cached usage.
 - Any other result adds `antigravity-cli` if it is missing, so a failing agy still shows up. A successful run caches the usage; a failed one caches the error. A reset time of `1970-01-01T00:00:00Z` (a window agy hasn't started) is dropped.
 - The log line `antigravity cli login changed state` fires once per state change: `ready`, `failing` (with the error), `absent` or `disabled`.
@@ -24,7 +25,7 @@ While the Antigravity CLI (`agy`) on the proxy's machine is signed in, the proxy
 
 ## Driving it with a fake agy
 
-`launch.sh` gives the proxy a `PATH` of `$AGY_DIR` and the system bin dirs, with an `agy` in `$AGY_DIR` that reports signed out, so the real CLI never runs. `fake-agy.sh [--signed-out|--fail] [--installed]` replaces it: with no flag it prints a two-group usage, including a 1970 reset. `--installed` puts the fake at `$HOME_DIR/.local/bin/agy`, the default install path, and removes the one on `PATH`. Every fake run appends its time, working directory and arguments to `calls.log` next to the fake: `$AGY_DIR/calls.log`, or `$HOME_DIR/.local/bin/calls.log` after `--installed`.
+`launch.sh` gives the proxy a `PATH` of `$AGY_DIR` and the system bin dirs, with an `agy` in `$AGY_DIR` that reports signed out, so the real CLI never runs. `fake-agy.sh [--signed-out|--fail] [--installed]` replaces it: with no flag it prints a two-group usage, including a 1970 reset. `--installed` puts the fake at `$HOME_DIR/.local/bin/agy`, the default install path, and removes the one on `PATH`. Every fake run appends its time, working directory, `AGY_CLI_DISABLE_AUTO_UPDATE` value and arguments to `calls.log` next to the fake: `$AGY_DIR/calls.log`, or `$HOME_DIR/.local/bin/calls.log` after `--installed`.
 
 ```bash
 source /tmp/verify-clepsydra-proxy/session.env
@@ -55,12 +56,12 @@ grep 'cli login changed' "$RUN_DIR/auths/logs/main.log"
 Proof:
 - The list entry carries the fields above, with `status: "active"` a minute later.
 - The usage response has both groups, and the `3p-weekly` bucket has no `resetTime`.
-- `calls.log` shows `$HOME_DIR` as the working directory and `usage --json` as the arguments.
+- `calls.log` shows `$HOME_DIR` as the working directory, `AGY_CLI_DISABLE_AUTO_UPDATE=true` and `usage --json` as the arguments.
 - All six mutations answer 409 and api-call answers 403.
 - `$AUTH_DIR` holds no `antigravity-cli` file.
 - `/v1/models` gains nothing from it: `{"data":[]}` when it is the only account. The chat request is a 400 `unknown provider for model`.
 - After `--fail` the usage is a 502 whose `error` quotes agy's stderr, and the credential is still listed. After `--signed-out` the credential leaves the list and the log shows `failing` then `absent`.
-- After `--installed` the credential is back with the usage at 200, `$AGY_DIR` holds no `agy`, `$HOME_DIR/.local/bin/calls.log` shows `usage --json`, and the log shows `ready`.
+- After `--installed` the credential is back with the usage at 200, `$AGY_DIR` holds no `agy`, `$HOME_DIR/.local/bin/calls.log` shows `AGY_CLI_DISABLE_AUTO_UPDATE=true usage --json`, and the log shows `ready`.
 
 For the config key, add `providers: antigravity: cli-login-quota: false` under `oauth` in `$RUN_DIR/config.yaml`, then set it back to `true`. Proof is `state=disabled` in the log and the credential gone within seconds, then `state=ready` and the credential back within a minute of the key returning to `true`.
 
