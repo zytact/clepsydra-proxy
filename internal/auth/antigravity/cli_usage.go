@@ -108,9 +108,21 @@ func meaningfulResetTime(raw string) string {
 	return raw
 }
 
+func findAgy() (string, error) {
+	path, errLook := exec.LookPath("agy")
+	if errLook == nil {
+		return path, nil
+	}
+	installed, ok := defaultAgyPath()
+	if !ok {
+		return "", errLook
+	}
+	return exec.LookPath(installed)
+}
+
 func ReadCLIUsage(ctx context.Context) (CLIUsage, error) {
-	agy, errLook := exec.LookPath("agy")
-	if errLook != nil {
+	agy, errFind := findAgy()
+	if errFind != nil {
 		return CLIUsage{}, ErrNoCLILogin
 	}
 	home, errHome := os.UserHomeDir()
@@ -122,6 +134,7 @@ func ReadCLIUsage(ctx context.Context) (CLIUsage, error) {
 	cmd := exec.CommandContext(runCtx, agy, "usage", "--json")
 	cmd.Dir = home
 	cmd.WaitDelay = cliUsageWaitDelay
+	hideConsoleWindow(cmd)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, errRun := cmd.Output()
