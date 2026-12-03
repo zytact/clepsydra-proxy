@@ -1,5 +1,14 @@
 # Changelog
 
+## [8.1.8-clepsydra.3](https://github.com/zytact/clepsydra-proxy/compare/v8.1.8-clepsydra.2...v8.1.8-clepsydra.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **antigravity:** find agy at its default install path and hide its console on Windows ([eb5a80c](https://github.com/zytact/clepsydra-proxy/commit/eb5a80c6e59fbb3d315844c7df8875dd0addd9a6))
+* **antigravity:** find agy outside PATH and stop console flashes on Windows ([d69b077](https://github.com/zytact/clepsydra-proxy/commit/d69b0774e48da3c69d06147e1d2678bdaba46733))
+* **verify-clepsydra-proxy:** clear the isolated home on cleanup ([24a00f2](https://github.com/zytact/clepsydra-proxy/commit/24a00f2cbaa9e501fcfa3b24cbc0fd89980393fd))
+
 ## [8.1.8-clepsydra.2](https://github.com/zytact/clepsydra-proxy/compare/v8.1.8-clepsydra.1...v8.1.8-clepsydra.2) (2026-12-03)
 
 
