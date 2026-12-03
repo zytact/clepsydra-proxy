@@ -58,7 +58,7 @@ func (s *Service) applyAntigravityCLILoginConfig(ctx context.Context, cfg *confi
 	if loop == nil || cfg == nil || cfg.Antigravity.CLILoginQuotaEnabled() {
 		return
 	}
-	loop.sync(ctx)
+	loop.disable(ctx)
 }
 
 func (s *Service) latestAntigravityCLIUsage() *antigravity.CLIUsageSnapshot {
@@ -71,7 +71,7 @@ func (l *antigravityCLILoginLoop) sync(ctx context.Context) {
 		return
 	}
 	if !s.antigravityCLILoginEnabled() {
-		l.apply(ctx, antigravity.CLIUsage{}, nil)
+		l.disable(ctx)
 		return
 	}
 	usage, errRead := l.read(ctx)
@@ -81,16 +81,25 @@ func (l *antigravityCLILoginLoop) sync(ctx context.Context) {
 	l.apply(ctx, usage, errRead)
 }
 
+func (l *antigravityCLILoginLoop) disable(ctx context.Context) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.service.antigravityCLILoginEnabled() {
+		return
+	}
+	_, exists := l.service.coreManager.GetByID(antigravity.CLILoginSource)
+	l.remove(ctx, exists)
+	l.report(antigravityCLILoginDisabled, nil)
+}
+
 func (l *antigravityCLILoginLoop) apply(ctx context.Context, usage antigravity.CLIUsage, errRead error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	s := l.service
-	_, exists := s.coreManager.GetByID(antigravity.CLILoginSource)
 	if !s.antigravityCLILoginEnabled() {
-		l.remove(ctx, exists)
-		l.report(antigravityCLILoginDisabled, nil)
 		return
 	}
+	_, exists := s.coreManager.GetByID(antigravity.CLILoginSource)
 	if errors.Is(errRead, antigravity.ErrNoCLILogin) {
 		l.remove(ctx, exists)
 		l.report(antigravityCLILoginAbsent, nil)

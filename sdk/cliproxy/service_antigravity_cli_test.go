@@ -153,4 +153,7 @@ func TestAntigravityCLILoginLeavesAsSoonAsConfigTurnsItOff(t *testing.T) {
 	if svc.latestAntigravityCLIUsage() != nil {
 		t.Fatal("usage kept after cli-login-quota was turned off")
 	}
+	if fake.reads != 1 {
+		t.Fatalf("agy ran %d times; turning cli-login-quota off must not run it", fake.reads)
+	}
 }

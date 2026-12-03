@@ -5,8 +5,8 @@ While the Antigravity CLI (`agy`) on the proxy's machine is signed in, the proxy
 ## Sub-features
 
 - A loop runs `agy usage --json` once at startup and then every 60 seconds, from the user's home directory as its working directory. agy treats a `\\wsl.localhost` working directory as WSL and then can't find its Windows login, which is why the directory is fixed.
-- `agy` missing from `PATH`, or `Please sign in` on its stderr, removes `antigravity-cli` and the cached usage. Any other failure keeps the credential and caches the error.
-- A successful run caches the usage and adds `antigravity-cli` if it is missing. A reset time of `1970-01-01T00:00:00Z` (a window agy hasn't started) is dropped.
+- `agy` missing from `PATH`, or `Please sign in` on its stderr, removes `antigravity-cli` and the cached usage.
+- Any other result adds `antigravity-cli` if it is missing, so a failing agy still shows up. A successful run caches the usage; a failed one caches the error. A reset time of `1970-01-01T00:00:00Z` (a window agy hasn't started) is dropped.
 - The log line `antigravity cli login changed state` fires once per state change: `ready`, `failing` (with the error), `absent` or `disabled`.
 - The credential lives only in memory. Nothing is written to the auth dir, and the watcher never sees it.
 - `GET /credentials` lists it with `id`/`name` `antigravity-cli`, `label: "Antigravity CLI"`, `provider: antigravity`, `quota_only: true`, `login_source: "antigravity-cli"`, `runtime_only: true`, `source: "memory"` and `status: "active"`. It has no email and no `project_id`.
@@ -14,7 +14,7 @@ While the Antigravity CLI (`agy`) on the proxy's machine is signed in, the proxy
 - Download, `DELETE /credentials`, `PATCH /credentials/status`, `PATCH /credentials/fields` and `POST /credentials/refresh` return 409. `POST /credentials/verify` also returns 409, with `auth_quota_only`. `POST /requests/api-call` with its `auth_index` returns 403.
 - The auto-refresh loop never schedules it, so its status stays `active`.
 - It registers no models, so `/v1/models` doesn't grow and a model request can't land on it. Every executor call goes through `sdk/cliproxy/auth/execution_guard.go`, which refuses quota-only credentials.
-- `oauth.providers.antigravity.cli-login-quota: false` stops running agy and removes the credential at once on config reload.
+- `oauth.providers.antigravity.cli-login-quota: false` stops running agy and removes the credential at once on config reload, without running agy on the reload path.
 
 ## How to get to it (user POV)
 

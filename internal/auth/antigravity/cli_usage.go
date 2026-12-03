@@ -15,7 +15,10 @@ import (
 
 const CLILoginSource = "antigravity-cli"
 
-var ErrNoCLILogin = errors.New("antigravity cli is not installed or not signed in")
+var (
+	ErrNoCLILogin      = errors.New("antigravity cli is not installed or not signed in")
+	ErrCLIUsageNotRead = errors.New("antigravity cli usage has not been read")
+)
 
 const (
 	cliUsageTimeout   = time.Minute

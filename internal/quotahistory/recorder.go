@@ -222,7 +222,7 @@ func (r *Recorder) antigravityCLIWindows() ([]Window, error) {
 		snapshot = r.antigravityCLIUsage()
 	}
 	if snapshot == nil {
-		return nil, errors.New("antigravity cli usage has not been read")
+		return nil, antigravity.ErrCLIUsageNotRead
 	}
 	if snapshot.Err != "" {
 		return nil, errors.New(snapshot.Err)

@@ -26,7 +26,7 @@ func (h *Handler) GetAntigravityCLIUsage(c *gin.Context) {
 		snapshot = latest()
 	}
 	if snapshot == nil {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "antigravity cli usage has not been read"})
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": antigravity.ErrCLIUsageNotRead.Error()})
 		return
 	}
 	fetchedAt := snapshot.At.UTC().Format(time.RFC3339)
