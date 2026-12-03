@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/api"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/home"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/homeplugins"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost"
@@ -31,8 +32,9 @@ type Service struct {
 	// cfg holds the current application configuration.
 	cfg *config.Config
 
-	antigravityCLILogin antigravityCLILoginDeps
+	antigravityCLIRead  antigravityCLIUsageReader
 	antigravityCLILoop  atomic.Pointer[antigravityCLILoginLoop]
+	antigravityCLIUsage atomic.Pointer[antigravity.CLIUsageSnapshot]
 
 	// cfgMu protects concurrent access to the configuration.
 	cfgMu sync.RWMutex

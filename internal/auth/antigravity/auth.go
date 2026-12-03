@@ -367,11 +367,6 @@ func (o *AntigravityAuth) FetchProjectID(ctx context.Context, accessToken string
 	return projectID, nil
 }
 
-func (o *AntigravityAuth) LookupProjectID(ctx context.Context, accessToken string) (string, error) {
-	projectID, _, errLoad := o.loadCodeAssist(ctx, accessToken)
-	return projectID, errLoad
-}
-
 func (o *AntigravityAuth) loadCodeAssist(ctx context.Context, accessToken string) (string, map[string]any, error) {
 	userAgent := o.shortUserAgent()
 	loadReqBody := map[string]any{
