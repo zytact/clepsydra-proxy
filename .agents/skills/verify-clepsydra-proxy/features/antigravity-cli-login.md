@@ -56,7 +56,7 @@ grep 'cli login changed' "$RUN_DIR/auths/logs/main.log"
 Proof:
 - The list entry carries the fields above, with `status: "active"` a minute later.
 - The usage response has both groups, and the `3p-weekly` bucket has no `resetTime`.
-- `calls.log` shows `$HOME_DIR` as the working directory, `AGY_CLI_DISABLE_AUTO_UPDATE=true` and `usage --json` as the arguments.
+- `calls.log` shows the working directory `$HOME_DIR`, `AGY_CLI_DISABLE_AUTO_UPDATE=true`, and the arguments `usage --json`.
 - All six mutations answer 409 and api-call answers 403.
 - `$AUTH_DIR` holds no `antigravity-cli` file.
 - `/v1/models` gains nothing from it: `{"data":[]}` when it is the only account. The chat request is a 400 `unknown provider for model`.

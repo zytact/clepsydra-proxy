@@ -46,6 +46,7 @@ func TestReadCLIUsageDisablesAgyAutoUpdate(t *testing.T) {
 	pathDir := t.TempDir()
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("PATH", pathDir)
+	t.Setenv("AGY_CLI_DISABLE_AUTO_UPDATE", "1")
 	writeScript(t, filepath.Join(pathDir, "agy"), `#!/bin/sh
 [ "$AGY_CLI_DISABLE_AUTO_UPDATE" = true ] || { echo "auto-update enabled" >&2; exit 1; }
 echo '{"command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-5h","remaining_fraction":1}]}]}}}'
