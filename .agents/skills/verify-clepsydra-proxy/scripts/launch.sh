@@ -35,7 +35,7 @@ observability:
     logging-to-file: true
 YAML
 
-(cd "$STATE_DIR/run" && HOME="$STATE_DIR/home" PATH="$STATE_DIR/agy:$PATH" setsid bash -c 'echo $$ >"$0/proxy.pid"; exec "$1" --config "$2"' \
+(cd "$STATE_DIR/run" && HOME="$STATE_DIR/home" PATH="$STATE_DIR/agy:/usr/local/bin:/usr/bin:/bin" setsid bash -c 'echo $$ >"$0/proxy.pid"; exec "$1" --config "$2"' \
   "$STATE_DIR" "$STATE_DIR/bin/cli-proxy-api" "$STATE_DIR/run/config.yaml" \
   >"$STATE_DIR/proxy.out" 2>&1 &)
 

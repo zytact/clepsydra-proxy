@@ -9,7 +9,7 @@ The proxy is a Go HTTP server. Verification builds this checkout, runs it on `12
 
 **Never point this at the user's real accounts.** Do not copy files from `~/.cli-proxy-api` or `/mnt/c/Users/*/.cli-proxy-api`: two proxies refreshing the same OAuth tokens break both. Use `fake-claude.sh` for accounts. Its tokens are placeholders, so upstream rejects every call, which is enough to drive refresh and polling paths for real.
 
-`launch.sh` runs the proxy with `HOME` set to `$STATE_DIR/home` and `$STATE_DIR/agy` first on its `PATH`, holding an `agy` that reports signed out, so the Antigravity CLI loop never runs the user's real `agy`. `fake-agy.sh` swaps in one that reports usage or fails. [features/antigravity-cli-login.md](features/antigravity-cli-login.md) has the details.
+`launch.sh` runs the proxy with `HOME` set to `$STATE_DIR/home` and a `PATH` of only `$STATE_DIR/agy` and the system bin dirs. `$STATE_DIR/agy` holds an `agy` that reports signed out, so the Antigravity CLI loop never runs the user's real `agy`, which lives in `~/.local/bin` or under `/mnt/c`. `fake-agy.sh` swaps in one that reports usage or fails. [features/antigravity-cli-login.md](features/antigravity-cli-login.md) has the details.
 
 The user's live proxies run released binaries; `~/dotfiles/AGENTS.md` says where they run and how they are reached. Swapping their binary needs the user's explicit approval each time. Read-only calls to them use the user's management key; a proxy bans an address after five wrong keys, so never guess one.
 
