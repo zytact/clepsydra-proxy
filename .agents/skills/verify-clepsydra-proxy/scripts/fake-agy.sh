@@ -16,7 +16,7 @@ for flag in "$@"; do
 done
 mkdir -p "$target_dir"
 next="$target_dir/agy.next"
-printf '#!/usr/bin/env bash\necho "$(date -u +%%FT%%TZ) $PWD $*" >>"$(dirname "$0")/calls.log"\n%s\n' "$body" >"$next"
+printf '#!/usr/bin/env bash\necho "$(date -u +%%FT%%TZ) $PWD AGY_CLI_DISABLE_AUTO_UPDATE=${AGY_CLI_DISABLE_AUTO_UPDATE-} $*" >>"$(dirname "$0")/calls.log"\n%s\n' "$body" >"$next"
 chmod +x "$next"
 mv "$next" "$target_dir/agy"
 [ "$target_dir" = "$AGY_DIR" ] || rm -f "$AGY_DIR/agy"
