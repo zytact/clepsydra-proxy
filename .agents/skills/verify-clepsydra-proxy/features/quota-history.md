@@ -9,6 +9,7 @@ The background recorder that reads every enabled Claude, Codex and Antigravity a
 - A failed poll stores the reason in `error` and no windows, so a rejected or expired token still leaves a reading.
 - Disabled accounts are skipped, and so is every other provider.
 - Antigravity readings come from a POST to `/v1internal:retrieveUserQuotaSummary` with `{"project": <project_id>}` (or `{}` without one). There is one window per enabled bucket: `id` is the `bucketId`, `window_seconds` is 18000 for `5h` and 604800 for `weekly`, and `scope` is `model`. Disabled buckets are dropped.
+- The Antigravity CLI login (`login_source: "antigravity-cli"`) never calls Google. Its reading takes the windows from the proxy's latest `agy usage` result, or stores that run's error, or `antigravity cli usage has not been read` before the first run. [antigravity-cli-login.md](antigravity-cli-login.md) drives it with `fake-agy.sh`; its first reading lands on the first poll after the credential appears.
 - Antigravity tries the daily host, then prod, unless the account sets `base_url`, which is then the only host. A 401 or 403 from any host stops the fallback and is the error stored. Otherwise, when every host fails, the first host's error is stored.
 - Day files older than 21 days are pruned.
 - `GET /v8/management/quota/history?since=<RFC 3339 time>` returns `interval_seconds`, `since` and `readings` oldest first, defaulting to the last 15 days.

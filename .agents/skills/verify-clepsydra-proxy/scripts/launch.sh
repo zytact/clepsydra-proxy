@@ -9,7 +9,9 @@ if [ -f "$STATE_DIR/session.env" ]; then
   echo "A session already exists in $STATE_DIR. Run cleanup.sh first." >&2
   exit 1
 fi
-mkdir -p "$STATE_DIR/bin" "$STATE_DIR/run/auths" "$STATE_DIR/home"
+mkdir -p "$STATE_DIR/bin" "$STATE_DIR/run/auths" "$STATE_DIR/home" "$STATE_DIR/agy"
+printf '#!/usr/bin/env bash\necho "Error: Please sign in to view account usage." >&2\nexit 1\n' >"$STATE_DIR/agy/agy"
+chmod +x "$STATE_DIR/agy/agy"
 
 (cd "$REPO" && go build -o "$STATE_DIR/bin/cli-proxy-api" ./cmd/server)
 
@@ -33,7 +35,7 @@ observability:
     logging-to-file: true
 YAML
 
-(cd "$STATE_DIR/run" && HOME="$STATE_DIR/home" setsid bash -c 'echo $$ >"$0/proxy.pid"; exec "$1" --config "$2"' \
+(cd "$STATE_DIR/run" && HOME="$STATE_DIR/home" PATH="$STATE_DIR/agy:$PATH" setsid bash -c 'echo $$ >"$0/proxy.pid"; exec "$1" --config "$2"' \
   "$STATE_DIR" "$STATE_DIR/bin/cli-proxy-api" "$STATE_DIR/run/config.yaml" \
   >"$STATE_DIR/proxy.out" 2>&1 &)
 
@@ -55,5 +57,6 @@ done
   echo "RUN_DIR='$STATE_DIR/run'"
   echo "AUTH_DIR='$STATE_DIR/run/auths'"
   echo "HOME_DIR='$STATE_DIR/home'"
+  echo "AGY_DIR='$STATE_DIR/agy'"
 } >"$STATE_DIR/session.env"
 echo "ready: http://127.0.0.1:$PORT  logs $STATE_DIR/proxy.out"
