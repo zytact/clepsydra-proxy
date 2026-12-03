@@ -133,6 +133,7 @@ func ReadCLIUsage(ctx context.Context) (CLIUsage, error) {
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, agy, "usage", "--json")
 	cmd.Dir = home
+	cmd.Env = append(os.Environ(), "AGY_CLI_DISABLE_AUTO_UPDATE=true")
 	cmd.WaitDelay = cliUsageWaitDelay
 	hideConsoleWindow(cmd)
 	var stderr bytes.Buffer
