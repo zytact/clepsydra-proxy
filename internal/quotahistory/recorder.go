@@ -12,6 +12,7 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/misc"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/proxyutil"
 	log "github.com/sirupsen/logrus"
@@ -64,7 +65,7 @@ func defaultSources() map[string]usageSource {
 			body:   antigravityQuotaBody,
 			headers: func(account *auth.Auth, header http.Header) {
 				header.Set("Content-Type", "application/json")
-				header.Set("User-Agent", antigravity.RequestUserAgent(account))
+				header.Set("User-Agent", misc.AntigravityRequestUserAgent(accountSetting(account, "user_agent")))
 			},
 			parse: func(body []byte, _ time.Time) ([]Window, error) { return parseAntigravityQuota(body) },
 		},
@@ -83,7 +84,7 @@ func fixedURLs(urls ...string) func(*auth.Auth) []string {
 }
 
 func antigravityQuotaURLs(account *auth.Auth) []string {
-	if base := antigravity.CustomBaseURL(account); base != "" {
+	if base := auth.AntigravityAdminModelBaseURL(account); base != "" {
 		return []string{base + antigravityQuotaPath}
 	}
 	return []string{
@@ -291,6 +292,13 @@ func (r *Recorder) transport(account *auth.Auth) *http.Transport {
 		}
 	}
 	return proxyutil.NewDirectTransport()
+}
+
+func accountSetting(account *auth.Auth, key string) string {
+	if value := strings.TrimSpace(account.Attributes[key]); value != "" {
+		return value
+	}
+	return metadataString(account, key)
 }
 
 func metadataString(account *auth.Auth, key string) string {
