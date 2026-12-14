@@ -30,7 +30,7 @@ Driving the network schedule needs an account whose dials fail:
 ```bash
 $P/fake-claude.sh gamma --expired --offline
 # watch main.log for about 2.5 minutes
-grep 'connection refused' /tmp/verify-clepsydra-proxy/run/auths/logs/main.log
+grep '127.0.0.1:9' /tmp/verify-clepsydra-proxy/run/auths/logs/main.log
 ```
 
 Proof: attempts land at roughly +0s, +15s, +45s and +105s from the account loading, so the gaps are 15s, 30s and 60s. Removing the `proxy_url` line from the auth file while keeping the token expired restores the network for the account, and the next attempt reaches Anthropic and fails with `invalid_grant` instead of a dial error. That attempt can be up to 4 minutes out, because the last offline failure scheduled a 240-second delay. `/credentials` moves from `status_message: token expired` to `invalid grant (retrying)`.
@@ -38,7 +38,7 @@ Proof: attempts land at roughly +0s, +15s, +45s and +105s from the account loadi
 ## Gotchas
 
 - The fake refresh token reaches Anthropic's real token endpoint and is rejected there. Use `--offline` to keep the attempt local.
-- `--offline` sets a per-account `proxy_url` to a closed port, so dials fail with `connection refused`, a `net.OpError` like the DNS failure at boot.
+- `--offline` sets a per-account `proxy_url` to a closed port, so dials fail with `connection refused` (`connectex: No connection could be made` on Windows), a `net.OpError` like the DNS failure at boot.
 - `Token refresh attempt` lines carry no account id. Tell the offline attempts apart by the closed-port address in the dial error, and expect `invalid_grant` lines from other expired fake accounts to interleave.
 - The retry schedule lives with the account in memory. Rewriting the auth file with the same tokens does not reset a pending retry, so after an attempt that scheduled 4 minutes the fixed version waits that out.
 - The first attempt happens at once, so its log line sits in the same second as the `auth file changed (CREATE)` line for the account. Measure the first gap from the attempt itself, not from the file write.
