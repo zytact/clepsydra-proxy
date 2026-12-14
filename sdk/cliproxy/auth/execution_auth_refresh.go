@@ -327,6 +327,7 @@ func (m *Manager) withExecutionAuthRefresh(ctx context.Context, opts executionAu
 		}
 		updated.LastRefreshedAt = now
 		updated.NextRefreshAfter = time.Time{}
+		offlineRefreshes.forget(updated.ID)
 		updated.UpdatedAt = now
 		applyPreservedRenewalState(base, updated, updateModeRefresh, now)
 		if authHasUnchangedRejectedRefreshToken(updated) {

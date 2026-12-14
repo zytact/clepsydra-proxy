@@ -164,6 +164,53 @@ func TestManager_RefreshAuthOffline_SuccessStartsTheLadderOver(t *testing.T) {
 	}
 }
 
+func TestManager_RequestRefreshSuccessStartsTheLadderOver(t *testing.T) {
+	ctx := context.Background()
+	offline := true
+	executor := flakyNetworkRefreshExecutor{
+		schedulerProviderTestExecutor: schedulerProviderTestExecutor{provider: "claude"},
+		offline:                       &offline,
+	}
+	manager := NewManager(nil, &RoundRobinSelector{}, nil)
+	manager.RegisterExecutor(executor)
+	auth := &Auth{
+		ID:       "offline-request-refresh-success-resets",
+		Provider: "claude",
+		Status:   StatusActive,
+		Metadata: map[string]any{
+			"email":         "offline@example.com",
+			"access_token":  "expired-access-token",
+			"refresh_token": "refresh-token",
+			"expired":       time.Now().Add(-8 * time.Hour).Format(time.RFC3339),
+		},
+	}
+	registered, errRegister := manager.Register(ctx, auth)
+	if errRegister != nil {
+		t.Fatalf("register auth: %v", errRegister)
+	}
+	requestCtx := manager.withExecutionAuthRefresh(ctx, executionAuthRefreshOptions{})
+	for range 2 {
+		if _, errRefresh := RefreshExecutionAuth(requestCtx, registered, executor.Refresh); errRefresh == nil {
+			t.Fatal("offline request refresh succeeded")
+		}
+	}
+	offline = false
+	if _, errRefresh := RefreshExecutionAuth(requestCtx, registered, executor.Refresh); errRefresh != nil {
+		t.Fatalf("online request refresh: %v", errRefresh)
+	}
+	offline = true
+	before := time.Now()
+	manager.refreshAuth(ctx, auth.ID)
+
+	updated, ok := manager.GetByID(auth.ID)
+	if !ok {
+		t.Fatalf("expected auth %q after refresh", auth.ID)
+	}
+	if limit := before.Add(networkRefreshRetry + 5*time.Second); updated.NextRefreshAfter.After(limit) {
+		t.Fatalf("NextRefreshAfter = %s, want the first rung by %s after a successful request refresh", updated.NextRefreshAfter, limit)
+	}
+}
+
 type scriptedRefreshExecutor struct {
 	schedulerProviderTestExecutor
 	err *error

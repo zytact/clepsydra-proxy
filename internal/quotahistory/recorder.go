@@ -53,7 +53,7 @@ func defaultSources() map[string]usageSource {
 			urls:   fixedURLs(codexUsageURL),
 			headers: func(account *auth.Auth, header http.Header) {
 				header.Set("User-Agent", "codex_cli_rs")
-				if accountID := metadataString(account, "account_id"); accountID != "" {
+				if accountID := account.MetadataString("account_id"); accountID != "" {
 					header.Set("Chatgpt-Account-Id", accountID)
 				}
 			},
@@ -65,7 +65,7 @@ func defaultSources() map[string]usageSource {
 			body:   antigravityQuotaBody,
 			headers: func(account *auth.Auth, header http.Header) {
 				header.Set("Content-Type", "application/json")
-				header.Set("User-Agent", misc.AntigravityRequestUserAgent(accountSetting(account, "user_agent")))
+				header.Set("User-Agent", misc.AntigravityRequestUserAgent(configuredUserAgent(account)))
 			},
 			parse: func(body []byte, _ time.Time) ([]Window, error) { return parseAntigravityQuota(body) },
 		},
@@ -75,7 +75,7 @@ func defaultSources() map[string]usageSource {
 func antigravityQuotaBody(account *auth.Auth) []byte {
 	body, _ := json.Marshal(struct {
 		Project string `json:"project,omitempty"`
-	}{Project: metadataString(account, "project_id")})
+	}{Project: account.MetadataString("project_id")})
 	return body
 }
 
@@ -175,7 +175,7 @@ func (r *Recorder) read(ctx context.Context, account *auth.Auth, source usageSou
 		Provider:  account.Provider,
 		AuthID:    account.ID,
 		AuthIndex: account.EnsureIndex(),
-		Email:     metadataString(account, "email"),
+		Email:     account.MetadataString("email"),
 	}
 	windows, errRead := r.readWindows(ctx, account, source, reading.At)
 	if errRead != nil {
@@ -294,17 +294,9 @@ func (r *Recorder) transport(account *auth.Auth) *http.Transport {
 	return proxyutil.NewDirectTransport()
 }
 
-func accountSetting(account *auth.Auth, key string) string {
-	if value := strings.TrimSpace(account.Attributes[key]); value != "" {
+func configuredUserAgent(account *auth.Auth) string {
+	if value := strings.TrimSpace(account.Attributes["user_agent"]); value != "" {
 		return value
 	}
-	return metadataString(account, key)
-}
-
-func metadataString(account *auth.Auth, key string) string {
-	if account.Metadata == nil {
-		return ""
-	}
-	value, _ := account.Metadata[key].(string)
-	return strings.TrimSpace(value)
+	return account.MetadataString("user_agent")
 }

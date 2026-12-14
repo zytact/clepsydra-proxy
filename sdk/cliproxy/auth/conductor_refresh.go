@@ -172,7 +172,7 @@ func (m *Manager) codexAutoRefreshUnavailable(a *Auth, now time.Time) bool {
 }
 
 func (m *Manager) shouldRefresh(a *Auth, now time.Time) bool {
-	if a == nil || a.QuotaOnly || m.codexAutoRefreshUnavailable(a, now) || m.shouldSkipAntigravityTOSRefresh(a) {
+	if a == nil || m.codexAutoRefreshUnavailable(a, now) || m.shouldSkipAntigravityTOSRefresh(a) {
 		return false
 	}
 	check := m.antigravityRefreshPolicy(a).CredentialCheck(a, now, refreshCheckInterval, true, standaloneRefreshCapabilities(a))
@@ -553,7 +553,7 @@ func authRefreshToken(auth *Auth) string {
 }
 
 func authDisallowsRefresh(auth *Auth) bool {
-	if auth == nil {
+	if auth == nil || auth.QuotaOnly {
 		return true
 	}
 	if IsCodexUseSIWC(auth) {

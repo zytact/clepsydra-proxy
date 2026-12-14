@@ -413,9 +413,6 @@ func (m *Manager) nextRefreshCheckAt(now time.Time, auth *Auth, interval time.Du
 }
 
 func nextRefreshCheckAt(now time.Time, auth *Auth, interval time.Duration) (time.Time, bool) {
-	if auth != nil && auth.QuotaOnly {
-		return time.Time{}, false
-	}
 	check := (RefreshPolicy{}).CredentialCheck(auth, now, interval, true, standaloneRefreshCapabilities(auth))
 	return check.Next, !check.Next.IsZero()
 }
