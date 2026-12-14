@@ -26,6 +26,8 @@ It runs `go build ./cmd/server`, writes `/tmp/verify-clepsydra-proxy/run/config.
 
 Run it directly, not through a pipe such as `| tail`: the pipe stays open after the script returns and the shell hangs.
 
+On Windows, run the scripts from Git Bash, never WSL, with Go on `PATH` (`export PATH="/c/Program Files/Go/bin:$PATH"` if the shell predates the Go install). `platform.sh` builds `cli-proxy-api.exe`, starts it without `setsid`, records its Windows PID, and `cleanup.sh` stops it with `taskkill /T`. Git Bash's `/tmp` is `%TEMP%`.
+
 ## Doctor
 
 ```bash
@@ -77,3 +79,7 @@ mkdir -p "$EVIDENCE"
 ```
 
 It kills the process group `launch.sh` recorded and removes `run/`, `agy/`, `home/`, `session.env` and `proxy.out`, so no fake agy carries over into the next run. The built binary in `bin/` stays for the next run, and evidence under `~/.cache/verify-clepsydra-proxy/evidence/` stays.
+
+## Machines
+
+Proven on Windows 11 (Git Bash, Go 1.27). The Linux route predates `platform.sh` and has not been re-run since its start and stop moved there.

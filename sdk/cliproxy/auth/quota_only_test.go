@@ -114,11 +114,19 @@ func TestQuotaOnlySurvivesCopies(t *testing.T) {
 
 func TestQuotaOnlyAuthIsNeverRefreshed(t *testing.T) {
 	now := time.Now()
-	auth := &Auth{ID: "antigravity-cli", Provider: "antigravity", Status: StatusActive, QuotaOnly: true, Metadata: map[string]any{"type": "antigravity"}}
+	auth := newQuotaOnlyAuth(t.Name())
+	auth.Metadata["expired"] = now.Add(-time.Hour).Format(time.RFC3339)
+	manager := NewManager(nil, nil, nil)
 	if _, scheduled := nextRefreshCheckAt(now, auth, refreshCheckInterval); scheduled {
 		t.Fatal("quota-only auth scheduled for auto-refresh")
 	}
-	if NewManager(nil, nil, nil).shouldRefresh(auth, now) {
+	if _, scheduled := manager.nextRefreshCheckAt(now, auth, refreshCheckInterval); scheduled {
+		t.Fatal("manager scheduled a quota-only auth for auto-refresh")
+	}
+	if manager.shouldRefresh(auth, now) {
 		t.Fatal("quota-only auth due for refresh")
+	}
+	if authHasRefreshCredential(auth) {
+		t.Fatal("quota-only auth offered to forced and bulk refresh")
 	}
 }

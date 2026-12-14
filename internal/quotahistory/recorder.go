@@ -12,6 +12,7 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/misc"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/proxyutil"
 	log "github.com/sirupsen/logrus"
@@ -52,7 +53,7 @@ func defaultSources() map[string]usageSource {
 			urls:   fixedURLs(codexUsageURL),
 			headers: func(account *auth.Auth, header http.Header) {
 				header.Set("User-Agent", "codex_cli_rs")
-				if accountID := metadataString(account, "account_id"); accountID != "" {
+				if accountID := account.MetadataString("account_id"); accountID != "" {
 					header.Set("Chatgpt-Account-Id", accountID)
 				}
 			},
@@ -64,7 +65,7 @@ func defaultSources() map[string]usageSource {
 			body:   antigravityQuotaBody,
 			headers: func(account *auth.Auth, header http.Header) {
 				header.Set("Content-Type", "application/json")
-				header.Set("User-Agent", antigravity.RequestUserAgent(account))
+				header.Set("User-Agent", misc.AntigravityRequestUserAgent(configuredUserAgent(account)))
 			},
 			parse: func(body []byte, _ time.Time) ([]Window, error) { return parseAntigravityQuota(body) },
 		},
@@ -74,7 +75,7 @@ func defaultSources() map[string]usageSource {
 func antigravityQuotaBody(account *auth.Auth) []byte {
 	body, _ := json.Marshal(struct {
 		Project string `json:"project,omitempty"`
-	}{Project: metadataString(account, "project_id")})
+	}{Project: account.MetadataString("project_id")})
 	return body
 }
 
@@ -83,7 +84,7 @@ func fixedURLs(urls ...string) func(*auth.Auth) []string {
 }
 
 func antigravityQuotaURLs(account *auth.Auth) []string {
-	if base := antigravity.CustomBaseURL(account); base != "" {
+	if base := auth.AntigravityAdminModelBaseURL(account); base != "" {
 		return []string{base + antigravityQuotaPath}
 	}
 	return []string{
@@ -174,7 +175,7 @@ func (r *Recorder) read(ctx context.Context, account *auth.Auth, source usageSou
 		Provider:  account.Provider,
 		AuthID:    account.ID,
 		AuthIndex: account.EnsureIndex(),
-		Email:     metadataString(account, "email"),
+		Email:     account.MetadataString("email"),
 	}
 	windows, errRead := r.readWindows(ctx, account, source, reading.At)
 	if errRead != nil {
@@ -293,10 +294,9 @@ func (r *Recorder) transport(account *auth.Auth) *http.Transport {
 	return proxyutil.NewDirectTransport()
 }
 
-func metadataString(account *auth.Auth, key string) string {
-	if account.Metadata == nil {
-		return ""
+func configuredUserAgent(account *auth.Auth) string {
+	if value := strings.TrimSpace(account.Attributes["user_agent"]); value != "" {
+		return value
 	}
-	value, _ := account.Metadata[key].(string)
-	return strings.TrimSpace(value)
+	return account.MetadataString("user_agent")
 }

@@ -220,14 +220,24 @@ func TestPollReportsALaterAuthErrorOverTheFirstHostError(t *testing.T) {
 	}
 }
 
+func withBaseURL(account *auth.Auth, baseURL string) *auth.Auth {
+	account.Attributes = map[string]string{"base_url": baseURL}
+	return account
+}
+
 func TestAntigravityQuotaURLsPinACustomBaseURL(t *testing.T) {
-	custom := antigravityAccount(map[string]any{"base_url": "https://example.test/"})
+	custom := withBaseURL(antigravityAccount(map[string]any{}), "https://example.test/")
 	if got := antigravityQuotaURLs(custom); len(got) != 1 || got[0] != "https://example.test/v1internal:retrieveUserQuotaSummary" {
 		t.Fatalf("custom urls = %v", got)
 	}
-	if got := antigravityQuotaURLs(antigravityAccount(map[string]any{})); len(got) != 2 ||
-		!strings.HasPrefix(got[0], "https://daily-cloudcode-pa.") || !strings.HasPrefix(got[1], "https://cloudcode-pa.") {
-		t.Fatalf("default urls = %v", got)
+	for _, account := range []*auth.Auth{
+		antigravityAccount(map[string]any{}),
+		antigravityAccount(map[string]any{"base_url": "https://example.test/"}),
+	} {
+		if got := antigravityQuotaURLs(account); len(got) != 2 ||
+			!strings.HasPrefix(got[0], "https://daily-cloudcode-pa.") || !strings.HasPrefix(got[1], "https://cloudcode-pa.") {
+			t.Fatalf("default urls = %v", got)
+		}
 	}
 }
 
@@ -239,7 +249,7 @@ func TestPollUsesOnlyTheCustomBaseURL(t *testing.T) {
 	}))
 	defer server.Close()
 
-	reading := pollAntigravity(t, antigravityAccount(map[string]any{"base_url": server.URL}))
+	reading := pollAntigravity(t, withBaseURL(antigravityAccount(map[string]any{}), server.URL))
 
 	if gotPath != "/v1internal:retrieveUserQuotaSummary" || reading.Error != "usage request returned status 503" {
 		t.Fatalf("path %q, reading = %+v", gotPath, reading)

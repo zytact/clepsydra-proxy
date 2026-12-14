@@ -10,7 +10,7 @@ The background recorder that reads every enabled Claude, Codex and Antigravity a
 - Disabled accounts are skipped, and so is every other provider.
 - Antigravity readings come from a POST to `/v1internal:retrieveUserQuotaSummary` with `{"project": <project_id>}` (or `{}` without one). There is one window per enabled bucket: `id` is the `bucketId`, `window_seconds` is 18000 for `5h` and 604800 for `weekly`, and `scope` is `model`. Disabled buckets are dropped.
 - The Antigravity CLI login (`login_source: "antigravity-cli"`) never calls Google. Its reading takes the windows from the proxy's latest `agy usage` result, or stores that run's error, or `antigravity cli usage has not been read` before the first run. [antigravity-cli-login.md](antigravity-cli-login.md) drives it with `fake-agy.sh`; its first reading lands on the first poll after the credential appears.
-- Antigravity tries the daily host, then prod, unless the account sets `base_url`, which is then the only host. A 401 or 403 from any host stops the fallback and is the error stored. Otherwise, when every host fails, the first host's error is stored.
+- Antigravity tries the daily host, then prod, unless an administrator endpoint is set, which is then the only host. That endpoint comes from the credential's `base_url` attribute (set by config, never by the auth file) or from `ANTIGRAVITY_MODEL_ENDPOINT_URL`. A `base_url` inside the auth file's JSON is ignored, as it is for requests, so a credential file can't send its token elsewhere. A 401 or 403 from any host stops the fallback and is the error stored. Otherwise, when every host fails, the first host's error is stored.
 - Day files older than 21 days are pruned.
 - `GET /v8/management/quota/history?since=<RFC 3339 time>` returns `interval_seconds`, `since` and `readings` oldest first, defaulting to the last 15 days.
 
@@ -47,26 +47,28 @@ Proof: no reading for `claude-alpha.json` after the poll that follows the edit. 
 
 ## Driving Antigravity with a local stub
 
-`quota-stub.py <port> [status] [request-log]` answers only `retrieveUserQuotaSummary`, returning 404 without logging for any other path such as the model probe. It returns four enabled buckets and one disabled one, or with the given error status, and logs each request's path, body and user agent. `fake-antigravity.sh <name> [--expired] [--base-url URL]` writes a fake Antigravity account with `project_id: fake-project-<name>`. Write the accounts within 30 seconds of launch to catch the first poll.
+`quota-stub.py <port> [status] [request-log]` answers only `retrieveUserQuotaSummary`, returning 404 without logging for any other path such as the model probe. It returns four enabled buckets and one disabled one, or with the given error status, and logs each request's path, body and user agent. `fake-antigravity.sh <name> [--expired] [--base-url URL]` writes a fake Antigravity account with `project_id: fake-project-<name>`; `--base-url` goes into the file's JSON, which the proxy ignores. Launch with `ANTIGRAVITY_MODEL_ENDPOINT_URL` pointing at the stub so every Antigravity account reads from it, and write the accounts within 30 seconds of launch to catch the first poll.
 
 ```bash
 STATE_DIR=${VERIFY_STATE_DIR:-/tmp/verify-clepsydra-proxy}
+$P/cleanup.sh
 mkdir -p "$STATE_DIR/stub"
 (setsid python3 -I $P/quota-stub.py 18491 200 "$STATE_DIR/stub/ok.log" >/dev/null 2>&1 & echo $! >"$STATE_DIR/stub/ok.pid")
 (setsid python3 -I $P/quota-stub.py 18492 401 "$STATE_DIR/stub/denied.log" >/dev/null 2>&1 & echo $! >"$STATE_DIR/stub/denied.pid")
-$P/fake-antigravity.sh ok --base-url http://127.0.0.1:18491
+ANTIGRAVITY_MODEL_ENDPOINT_URL=http://127.0.0.1:18491 $P/launch.sh
+$P/fake-antigravity.sh ok
 $P/fake-antigravity.sh denied --base-url http://127.0.0.1:18492
-$P/fake-antigravity.sh public
 # after the next poll
 $P/api.sh GET /quota/history
 cat "$STATE_DIR/stub/"*.log
 kill "$(cat "$STATE_DIR/stub/ok.pid")" "$(cat "$STATE_DIR/stub/denied.pid")"   # before cleanup.sh, which removes $STATE_DIR/stub
 ```
 
+On Windows (Git Bash) there is no `setsid`: start each stub with `python -I $P/quota-stub.py 18491 200 "$(cygpath -w "$STATE_DIR/stub/ok.log") ... & cat /proc/$!/winpid >"$STATE_DIR/stub/ok.pid"`, and stop it with `taskkill //PID "$(cat "$STATE_DIR/stub/ok.pid")" //T //F`.
+
 Proof:
 - `antigravity-ok.json` has windows `gemini-5h` (used 25, 18000s), `gemini-weekly` (10, 604800s), `3p-5h` (0) and `3p-weekly` (50), all with scope `model` and no `3p-disabled`.
-- `antigravity-denied.json` stores `usage request returned status 401`, and its stub log shows exactly one request, so a custom `base_url` never falls back.
-- `antigravity-public.json` goes to Google with a fake token and stores `usage request returned status 401` from the daily host, with no prod retry.
+- `antigravity-denied.json` gets the same windows from the 18491 stub, and the 18492 stub's log stays empty: the `base_url` in its file never redirects the poll.
 - Each stub log line has body `{"project":"fake-project-<name>"}` and an `antigravity/hub/...` user agent.
 
 The prod fallback after a daily 5xx or an unreadable 200 can't be driven live, because the public hosts can't be stubbed. `internal/quotahistory/recorder_test.go` covers it.

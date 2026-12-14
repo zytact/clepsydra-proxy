@@ -70,4 +70,5 @@ The credits fallback and pinned-auth refusals have no HTTP entry point. `sdk/cli
 ## Gotchas
 
 - Edit the config in place (`python3 -c "open(p,'w').write(...)"`), not with `sed -i`. In one run a `sed -i` rename made the config watcher stop reloading until relaunch.
+- On Windows `launch.sh` puts an `agy.cmd` shim next to the fake, because `exec.LookPath` only finds `PATHEXT` files there, and gives the proxy its own `USERPROFILE` and `LOCALAPPDATA` so it can't reach the user's `%LOCALAPPDATA%\agy\bin\agy.exe`. `calls.log` shows the working directory in Git Bash form. `fake-agy.sh --installed` writes a script where Windows wants `agy.exe`, so the default-install fallback is Linux-only to drive.
 - Running the real `agy usage` against the user's own login needs the user's explicit approval each time. On WSL a Windows `agy.exe` launched from a `\\wsl.localhost` working directory reports signed out; `cd /mnt/c/Users/<user>` first.
