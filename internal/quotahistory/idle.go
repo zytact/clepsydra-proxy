@@ -8,7 +8,6 @@ const (
 )
 
 type IdleWindow struct {
-	Provider  string
 	AuthID    string
 	AuthIndex string
 	WindowID  string
@@ -42,7 +41,6 @@ func (t *IdleTracker) Observe(readings []Reading) []IdleWindow {
 			if streak.readings >= idleReadingsBeforeStart && !streak.due {
 				streak.due = true
 				due = append(due, IdleWindow{
-					Provider:  reading.Provider,
 					AuthID:    reading.AuthID,
 					AuthIndex: reading.AuthIndex,
 					WindowID:  window.ID,

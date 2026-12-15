@@ -50,7 +50,7 @@ func TestIdleTrackerStartsAWindowOnItsSecondIdleReading(t *testing.T) {
 		[]Reading{readingOf("a", pollAt(0), fiveHour("five-hour", 0, nil))},
 		[]Reading{readingOf("a", pollAt(1), fiveHour("five-hour", 0, nil))},
 	)
-	want := [][]IdleWindow{nil, {{Provider: "claude", AuthID: "a", AuthIndex: "index-a", WindowID: "five-hour"}}}
+	want := [][]IdleWindow{nil, {{AuthID: "a", AuthIndex: "index-a", WindowID: "five-hour"}}}
 	if !reflect.DeepEqual(due, want) {
 		t.Fatalf("due = %+v, want %+v", due, want)
 	}

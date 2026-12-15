@@ -13,7 +13,11 @@ func (s *Service) startQuotaHistory(ctx context.Context) {
 		return
 	}
 	starter := s.newFiveHourWindowStarter()
-	observe := func(readings []quotahistory.Reading) { starter.observe(ctx, readings) }
+	observe := func(readings []quotahistory.Reading) {
+		for _, window := range starter.due(readings) {
+			go starter.start(ctx, window)
+		}
+	}
 	recorder := quotahistory.NewRecorder(s.coreManager, quotahistory.NewStore(dir), s.globalProxyURL, s.latestAntigravityCLIUsage, observe)
 	go recorder.Run(ctx)
 	log.Infof("quota history recorder started (interval=%s, dir=%s)", quotahistory.Interval, dir)

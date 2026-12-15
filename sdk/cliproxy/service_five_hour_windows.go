@@ -4,9 +4,11 @@ import (
 	"context"
 	"strings"
 
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
+	"github.com/MoeForge/moego/ojson"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/quotahistory"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
+	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -15,7 +17,7 @@ const keepFiveHourWindowRollingKey = "keep_five_hour_window_rolling"
 type fiveHourWindowStarter struct {
 	cliOptedIn func() bool
 	account    func(id string) (*coreauth.Auth, bool)
-	viaProxy   func(ctx context.Context, authID, model string) error
+	viaProxy   func(ctx context.Context, account *coreauth.Auth, model string) error
 	viaCLI     func(ctx context.Context, model string) error
 	idle       quotahistory.IdleTracker
 }
@@ -26,37 +28,44 @@ func (s *Service) newFiveHourWindowStarter() *fiveHourWindowStarter {
 			cfg := s.currentConfig()
 			return cfg != nil && cfg.Antigravity.CLILoginKeepFiveHourWindowRolling
 		},
-		account: s.coreManager.GetByID,
-		viaProxy: func(ctx context.Context, authID, model string) error {
-			_, errVerify := s.coreManager.VerifyInference(ctx, authID, model)
-			return errVerify
-		},
-		viaCLI: s.antigravityCLIStart,
+		account:  s.coreManager.GetByID,
+		viaProxy: s.pingPinnedAccount,
+		viaCLI:   s.antigravityCLIStart,
 	}
 }
 
-func (w *fiveHourWindowStarter) observe(ctx context.Context, readings []quotahistory.Reading) {
+func (s *Service) pingPinnedAccount(ctx context.Context, account *coreauth.Auth, model string) error {
+	doc := ojson.NewDocString(`{"model":"","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"OK"}]}],"store":false}`)
+	_ = doc.Set("model", model)
+	if account.Provider == "codex" {
+		_ = doc.Set("max_output_tokens", 16)
+	}
+	payload := doc.Bytes()
+	_, errExecute := s.coreManager.Execute(ctx, []string{account.Provider}, cliproxyexecutor.Request{Model: model, Payload: payload}, cliproxyexecutor.Options{
+		SourceFormat:    sdktranslator.FormatOpenAIResponse,
+		ResponseFormat:  sdktranslator.FormatOpenAIResponse,
+		OriginalRequest: payload,
+		Metadata:        map[string]any{cliproxyexecutor.PinnedAuthMetadataKey: account.ID},
+	})
+	return errExecute
+}
+
+func (w *fiveHourWindowStarter) due(readings []quotahistory.Reading) []quotahistory.IdleWindow {
 	optedIn := make([]quotahistory.Reading, 0, len(readings))
 	for _, reading := range readings {
 		if account, ok := w.account(reading.AuthID); ok && w.optedIn(account) {
 			optedIn = append(optedIn, reading)
 		}
 	}
-	for _, window := range w.idle.Observe(optedIn) {
-		go w.start(ctx, window)
-	}
+	return w.idle.Observe(optedIn)
 }
 
 func (w *fiveHourWindowStarter) optedIn(account *coreauth.Auth) bool {
-	if viaAntigravityCLI(account) {
+	if account.IsAntigravityCLILogin() {
 		return w.cliOptedIn()
 	}
 	keep, _ := coreauth.ParseCredentialBool(account.Metadata[keepFiveHourWindowRollingKey])
 	return keep
-}
-
-func viaAntigravityCLI(account *coreauth.Auth) bool {
-	return account.Attributes[coreauth.AttributeLoginSource] == antigravity.CLILoginSource
 }
 
 func (w *fiveHourWindowStarter) start(ctx context.Context, window quotahistory.IdleWindow) {
@@ -64,18 +73,18 @@ func (w *fiveHourWindowStarter) start(ctx context.Context, window quotahistory.I
 	if !ok || !w.optedIn(account) {
 		return
 	}
-	viaCLI := viaAntigravityCLI(account)
+	viaCLI := account.IsAntigravityCLILogin()
 	model := fiveHourWindowModel(account.Provider, window.WindowID, viaCLI)
 	entry := log.WithFields(log.Fields{"provider": account.Provider, "auth_index": window.AuthIndex, "window": window.WindowID, "model": model})
 	if model == "" {
-		entry.Debug("no model is known to start this idle 5-hour window")
+		entry.Warn("no model is known to start this idle 5-hour window")
 		return
 	}
 	var errStart error
 	if viaCLI {
 		errStart = w.viaCLI(ctx, model)
 	} else {
-		errStart = w.viaProxy(ctx, account.ID, model)
+		errStart = w.viaProxy(ctx, account, model)
 	}
 	if errStart != nil {
 		entry.WithError(errStart).Warn("failed to start idle 5-hour window")

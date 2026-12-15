@@ -192,7 +192,7 @@ func (r *Recorder) read(ctx context.Context, account *auth.Auth, source usageSou
 }
 
 func (r *Recorder) readWindows(ctx context.Context, account *auth.Auth, source usageSource, at time.Time) ([]Window, error) {
-	if account.Attributes[auth.AttributeLoginSource] == antigravity.CLILoginSource {
+	if account.IsAntigravityCLILogin() {
 		return r.antigravityCLIWindows()
 	}
 	token := account.CurrentAccessToken()

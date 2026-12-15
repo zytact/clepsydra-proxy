@@ -21,8 +21,8 @@ var (
 )
 
 const (
-	cliUsageTimeout   = time.Minute
-	cliUsageWaitDelay = 5 * time.Second
+	cliUsageTimeout = time.Minute
+	agyWaitDelay    = 5 * time.Second
 )
 
 type CLIUsageBucket struct {
@@ -142,7 +142,7 @@ func runAgy(ctx context.Context, timeout time.Duration, args ...string) ([]byte,
 	cmd := exec.CommandContext(runCtx, agy, args...)
 	cmd.Dir = home
 	cmd.Env = append(os.Environ(), "AGY_CLI_DISABLE_AUTO_UPDATE=true")
-	cmd.WaitDelay = cliUsageWaitDelay
+	cmd.WaitDelay = agyWaitDelay
 	hideConsoleWindow(cmd)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
