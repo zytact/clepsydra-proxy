@@ -151,9 +151,10 @@ func TestFiveHourWindowModelPicksTheCheapestModelPerWindow(t *testing.T) {
 }
 
 type pingRecordingExecutor struct {
-	authIDs  []string
-	models   []string
-	payloads []string
+	authIDs    []string
+	models     []string
+	payloads   []string
+	sessionIDs map[string]bool
 }
 
 func (e *pingRecordingExecutor) Identifier() string { return "claude" }
@@ -162,6 +163,7 @@ func (e *pingRecordingExecutor) Execute(_ context.Context, auth *coreauth.Auth, 
 	e.authIDs = append(e.authIDs, auth.ID)
 	e.models = append(e.models, req.Model)
 	e.payloads = append(e.payloads, string(opts.OriginalRequest))
+	e.sessionIDs[opts.Headers.Get("X-Session-Id")] = true
 	return cliproxyexecutor.Response{Payload: []byte(`{}`)}, nil
 }
 
@@ -181,11 +183,11 @@ func (e *pingRecordingExecutor) HttpRequest(context.Context, *coreauth.Auth, *ht
 	return nil, nil
 }
 
-func TestPingPinnedAccountSendsOnePromptToThatAccountOnly(t *testing.T) {
+func TestPingPinnedAccountSendsEachPromptToThatAccountInItsOwnSession(t *testing.T) {
 	const model = "claude-haiku-4-5-20251001"
 	mgr := coreauth.NewManager(nil, nil, nil)
 	mgr.SetConfig(&config.Config{})
-	executor := &pingRecordingExecutor{}
+	executor := &pingRecordingExecutor{sessionIDs: map[string]bool{}}
 	mgr.RegisterExecutor(executor)
 	var target *coreauth.Auth
 	for _, id := range []string{t.Name() + "-other", t.Name() + "-target"} {
@@ -210,7 +212,7 @@ func TestPingPinnedAccountSendsOnePromptToThatAccountOnly(t *testing.T) {
 			t.Fatalf("ping %d ran on %s with model %s and payload %s", i, authID, executor.models[i], executor.payloads[i])
 		}
 	}
-	if len(executor.authIDs) != 3 {
-		t.Fatalf("executor ran %d times, want 3", len(executor.authIDs))
+	if len(executor.authIDs) != 3 || len(executor.sessionIDs) != 3 || executor.sessionIDs[""] {
+		t.Fatalf("executor ran %d times with sessions %v, want 3 runs with 3 distinct sessions", len(executor.authIDs), executor.sessionIDs)
 	}
 }

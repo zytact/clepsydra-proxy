@@ -2,9 +2,11 @@ package cliproxy
 
 import (
 	"context"
+	"net/http"
 	"strings"
 
 	"github.com/MoeForge/moego/ojson"
+	"github.com/google/uuid"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/quotahistory"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
@@ -41,11 +43,16 @@ func (s *Service) pingPinnedAccount(ctx context.Context, account *coreauth.Auth,
 		_ = doc.Set("max_output_tokens", 16)
 	}
 	payload := doc.Bytes()
+	sessionID := "five-hour-window-" + uuid.NewString()
 	_, errExecute := s.coreManager.Execute(ctx, []string{account.Provider}, cliproxyexecutor.Request{Model: model, Payload: payload}, cliproxyexecutor.Options{
 		SourceFormat:    sdktranslator.FormatOpenAIResponse,
 		ResponseFormat:  sdktranslator.FormatOpenAIResponse,
 		OriginalRequest: payload,
-		Metadata:        map[string]any{cliproxyexecutor.PinnedAuthMetadataKey: account.ID},
+		Headers:         http.Header{"X-Session-Id": {sessionID}},
+		Metadata: map[string]any{
+			cliproxyexecutor.PinnedAuthMetadataKey:         account.ID,
+			cliproxyexecutor.CanonicalSessionIDMetadataKey: sessionID,
+		},
 	})
 	return errExecute
 }

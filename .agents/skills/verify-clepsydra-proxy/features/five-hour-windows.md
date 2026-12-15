@@ -46,6 +46,6 @@ Proof:
 
 ## Gotchas
 
-- Fake Antigravity accounts register no models (`GET /credentials/models` is `{"models":[]}`), so the keep file's attempt fails with `auth_not_found: no auth available`. That still proves the opt-in, the idle detection and the pinned dispatch. `TestPingPinnedAccountSendsOnePromptToThatAccountOnly` in `sdk/cliproxy/service_five_hour_windows_test.go` proves that the ping lands on the pinned account.
+- Fake Antigravity accounts register no models (`GET /credentials/models` is `{"models":[]}`), so the keep file's attempt fails with `auth_not_found: no auth available`. That still proves the opt-in, the idle detection and the pinned dispatch. `TestPingPinnedAccountSendsEachPromptToThatAccountInItsOwnSession` in `sdk/cliproxy/service_five_hour_windows_test.go` proves that the ping lands on the pinned account.
 - Claude and Codex usage endpoints can't be stubbed, so fake Claude and Codex accounts never read idle. `internal/quotahistory/idle_test.go` covers their shapes.
 - Never drive this with the user's real agy. One real `--print` sends about 17.5k input tokens of agy's system prompt.

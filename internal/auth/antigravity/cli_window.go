@@ -24,6 +24,9 @@ type cliPrintResult struct {
 
 func StartCLIWindow(ctx context.Context, model string) error {
 	stdout, errPing := runAgy(ctx, cliPingTimeout, "--print", "OK", "--model", model, "--print-timeout", cliPingPrintTimeout, "--output-format", "json")
+	if errPing != nil && len(stdout) == 0 {
+		return errPing
+	}
 	var result cliPrintResult
 	if errDecode := json.Unmarshal(stdout, &result); errDecode != nil {
 		return errors.Join(errPing, fmt.Errorf("agy --print: unreadable output: %w", errDecode))
