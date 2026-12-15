@@ -116,21 +116,39 @@ func (w *fiveHourWindowStarter) availableModels(ctx context.Context, account *co
 		return w.proxyModels(account.ID), nil
 	}
 	ids, errList := w.cliModels(ctx)
+	if errList != nil {
+		return nil, errList
+	}
 	models := make([]*registry.ModelInfo, 0, len(ids))
 	for _, id := range ids {
 		models = append(models, &registry.ModelInfo{ID: id})
 	}
-	return models, errList
+	return models, nil
 }
 
 func windowModel(windowID string, models []*registry.ModelInfo) string {
-	counted := make([]*registry.ModelInfo, 0, len(models))
 	for _, model := range models {
-		if model != nil && countsAgainstWindow(windowID, model.ID) {
-			counted = append(counted, model)
+		if model != nil && answersInText(model) && countsAgainstWindow(windowID, upstreamModelID(model)) {
+			return model.ID
 		}
 	}
-	return coreauth.SelectVerifyInferenceModel(counted)
+	return ""
+}
+
+func answersInText(model *registry.ModelInfo) bool {
+	for _, modality := range model.SupportedOutputModalities {
+		if !strings.EqualFold(modality, "text") {
+			return false
+		}
+	}
+	return true
+}
+
+func upstreamModelID(model *registry.ModelInfo) string {
+	if model.MetadataModelID != "" {
+		return model.MetadataModelID
+	}
+	return model.ID
 }
 
 func countsAgainstWindow(windowID, modelID string) bool {

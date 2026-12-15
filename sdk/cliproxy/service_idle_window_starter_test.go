@@ -24,10 +24,10 @@ type windowStart struct {
 
 type recordingStarter struct {
 	*fiveHourWindowStarter
-	starts      []windowStart
-	proxyModels map[string][]*registry.ModelInfo
-	cliModels   []string
-	cliErr      error
+	starts       []windowStart
+	servedModels map[string][]*registry.ModelInfo
+	agyModels    []string
+	agyErr       error
 }
 
 func newTestWindowStarter(cliOptedIn *bool, accounts ...*coreauth.Auth) *recordingStarter {
@@ -36,8 +36,8 @@ func newTestWindowStarter(cliOptedIn *bool, accounts ...*coreauth.Auth) *recordi
 		byID[account.ID] = account
 	}
 	recorder := &recordingStarter{
-		proxyModels: map[string][]*registry.ModelInfo{},
-		cliModels:   []string{"gemini-4-neon-high", "claude-opus-5-5-low"},
+		servedModels: map[string][]*registry.ModelInfo{},
+		agyModels:    []string{"claude-opus-5-5-low", "gemini-4-neon-high", "gemini-4-carbon-low"},
 	}
 	recorder.fiveHourWindowStarter = &fiveHourWindowStarter{
 		cliOptedIn: func() bool { return *cliOptedIn },
@@ -45,8 +45,8 @@ func newTestWindowStarter(cliOptedIn *bool, accounts ...*coreauth.Auth) *recordi
 			account, ok := byID[id]
 			return account, ok
 		},
-		proxyModels: func(authID string) []*registry.ModelInfo { return recorder.proxyModels[authID] },
-		cliModels:   func(context.Context) ([]string, error) { return recorder.cliModels, recorder.cliErr },
+		proxyModels: func(authID string) []*registry.ModelInfo { return recorder.servedModels[authID] },
+		cliModels:   func(context.Context) ([]string, error) { return recorder.agyModels, recorder.agyErr },
 		viaProxy: func(_ context.Context, account *coreauth.Auth, model string) error {
 			recorder.starts = append(recorder.starts, windowStart{authID: account.ID, model: model})
 			return nil
@@ -91,11 +91,8 @@ func TestFiveHourWindowStarterStartsEachOptedInAccountThroughItsOwnPath(t *testi
 	codex := optedInAccount("codex-b.json", "codex", "true")
 	cli := newAntigravityCLIAuth(time.Now())
 	starter := newTestWindowStarter(&cliOptedIn, claude, codex, cli)
-	starter.proxyModels[claude.ID] = []*registry.ModelInfo{
-		{ID: "claude-opus-5-5", Thinking: &registry.ThinkingSupport{Levels: []string{"high"}}},
-		{ID: "claude-haiku-5-5"},
-	}
-	starter.proxyModels[codex.ID] = []*registry.ModelInfo{{ID: "gpt-5.6", Thinking: &registry.ThinkingSupport{Levels: []string{"low"}}}}
+	starter.servedModels[claude.ID] = []*registry.ModelInfo{{ID: "claude-haiku-5-5"}, {ID: "claude-opus-5-5"}}
+	starter.servedModels[codex.ID] = []*registry.ModelInfo{{ID: "gpt-6.3-astra"}}
 	now := time.Now()
 
 	first := starter.poll(now, claude.ID, codex.ID, cli.ID)
@@ -103,7 +100,7 @@ func TestFiveHourWindowStarterStartsEachOptedInAccountThroughItsOwnPath(t *testi
 
 	want := []windowStart{
 		{authID: claude.ID, model: "claude-haiku-5-5"},
-		{authID: codex.ID, model: "gpt-5.6"},
+		{authID: codex.ID, model: "gpt-6.3-astra"},
 		{authID: antigravity.CLILoginSource, model: "gemini-4-neon-high"},
 	}
 	if len(first) != 0 || !reflect.DeepEqual(second, want) {
@@ -130,7 +127,7 @@ func TestFiveHourWindowStarterCountsIdleReadingsFromTheOptIn(t *testing.T) {
 	cliOptedIn := false
 	claude := optedInAccount("claude-a.json", "claude", false)
 	starter := newTestWindowStarter(&cliOptedIn, claude)
-	starter.proxyModels[claude.ID] = []*registry.ModelInfo{{ID: "claude-haiku-5-5"}}
+	starter.servedModels[claude.ID] = []*registry.ModelInfo{{ID: "claude-haiku-5-5"}}
 	now := time.Now()
 
 	starter.poll(now, claude.ID)
@@ -149,7 +146,7 @@ func TestFiveHourWindowStarterSkipsWhenNoModelCanStartTheWindow(t *testing.T) {
 	claude := optedInAccount("claude-a.json", "claude", true)
 	cli := newAntigravityCLIAuth(time.Now())
 	starter := newTestWindowStarter(&cliOptedIn, claude, cli)
-	starter.cliErr = errors.New("agy models failed")
+	starter.agyErr = errors.New("agy models failed")
 	now := time.Now()
 
 	starter.poll(now, claude.ID, cli.ID)
@@ -158,22 +155,21 @@ func TestFiveHourWindowStarterSkipsWhenNoModelCanStartTheWindow(t *testing.T) {
 	}
 }
 
-func TestWindowModelPicksATextModelThatCountsAgainstTheWindow(t *testing.T) {
-	thinking := &registry.ThinkingSupport{Levels: []string{"low", "high"}}
+func TestWindowModelPicksTheFirstListedTextModelThatCountsAgainstTheWindow(t *testing.T) {
 	antigravityModels := []*registry.ModelInfo{
-		{ID: "gemini-3.1-flash-image"},
-		{ID: "claude-sonnet-5-5", Thinking: thinking},
-		{ID: "gemini-4-neon", Thinking: thinking},
-		{ID: "gpt-oss-120b"},
+		{ID: "claude-opus-5-5-high"},
+		{ID: "gemini-3.1-flash-image", SupportedOutputModalities: []string{"text", "image"}},
+		{ID: "team/gemini-4-argon-high", MetadataModelID: "gemini-4-argon-high", SupportedOutputModalities: []string{"text"}},
+		{ID: "gemini-4-neon-xhigh"},
 	}
 	for _, tc := range []struct {
 		windowID string
 		models   []*registry.ModelInfo
 		want     string
 	}{
-		{"gemini-5h", antigravityModels, "gemini-4-neon"},
-		{"3p-5h", antigravityModels, "gpt-oss-120b"},
-		{"five-hour", []*registry.ModelInfo{{ID: "gpt-5.6", Thinking: thinking}, {ID: "gpt-5.6-mini"}}, "gpt-5.6-mini"},
+		{"gemini-5h", antigravityModels, "team/gemini-4-argon-high"},
+		{"3p-5h", antigravityModels, "claude-opus-5-5-high"},
+		{"five-hour", []*registry.ModelInfo{{ID: "claude-haiku-4-5-20251001"}, {ID: "claude-3-5-haiku-20241022"}}, "claude-haiku-4-5-20251001"},
 		{"gemini-5h", []*registry.ModelInfo{{ID: "claude-sonnet-5-5"}}, ""},
 		{"five-hour", nil, ""},
 	} {
