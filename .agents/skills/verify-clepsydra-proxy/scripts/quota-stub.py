@@ -28,10 +28,19 @@ def payload():
     }
 
 
+MODELS = {"models": {
+    "claude-opus-5-5-high": {"displayName": "Claude Opus 5.5 (High)"},
+    "gemini-4-neon-xhigh": {"displayName": "Gemini 4 Neon (XHigh)"},
+}}
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length).decode()
+        if self.path.endswith(":fetchAvailableModels"):
+            self.answer(200, MODELS)
+            return
         if not self.path.endswith(":retrieveUserQuotaSummary"):
             self.send_response(404)
             self.send_header("Content-Length", "0")
@@ -40,7 +49,10 @@ class Handler(BaseHTTPRequestHandler):
         if log_path:
             with open(log_path, "a") as log:
                 log.write(json.dumps({"path": self.path, "body": body, "ua": self.headers.get("User-Agent")}) + "\n")
-        data = json.dumps(payload() if status == 200 else {"error": {"code": status}}).encode()
+        self.answer(status, payload() if status == 200 else {"error": {"code": status}})
+
+    def answer(self, status, body):
+        data = json.dumps(body).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))

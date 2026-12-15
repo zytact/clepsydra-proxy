@@ -47,7 +47,7 @@ Proof: no reading for `claude-alpha.json` after the poll that follows the edit. 
 
 ## Driving Antigravity with a local stub
 
-`quota-stub.py <port> [status] [request-log]` answers only `retrieveUserQuotaSummary`, returning 404 without logging for any other path such as the model probe. It returns four enabled buckets and one disabled one, or with the given error status, and logs each request's path, body and user agent. `fake-antigravity.sh <name> [--expired] [--base-url URL]` writes a fake Antigravity account with `project_id: fake-project-<name>`; `--base-url` goes into the file's JSON, which the proxy ignores. Launch with `ANTIGRAVITY_MODEL_ENDPOINT_URL` pointing at the stub so every Antigravity account reads from it, and write the accounts within 30 seconds of launch to catch the first poll.
+`quota-stub.py <port> [status] [request-log]` answers `retrieveUserQuotaSummary`, and the model probe `fetchAvailableModels` with `claude-opus-5-5-high` and `gemini-4-neon-xhigh`, returning 404 without logging for any other path. It returns four enabled buckets and one disabled one, or with the given error status, and logs each request's path, body and user agent. `fake-antigravity.sh <name> [--expired] [--base-url URL]` writes a fake Antigravity account with `project_id: fake-project-<name>`; `--base-url` goes into the file's JSON, which the proxy ignores. Launch with `ANTIGRAVITY_MODEL_ENDPOINT_URL` pointing at the stub so every Antigravity account reads from it, and write the accounts within 30 seconds of launch to catch the first poll.
 
 ```bash
 STATE_DIR=${VERIFY_STATE_DIR:-/tmp/verify-clepsydra-proxy}
