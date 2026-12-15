@@ -34,7 +34,7 @@ PY
 $P/api.sh PATCH /credentials/fields -H 'Content-Type: application/json' \
   -d '{"name":"antigravity-keep.json","keep_five_hour_window_rolling":true}'
 grep keep_five_hour "$AUTH_DIR/antigravity-keep.json"
-# polls land at +30s, +5m30s and +10m30s
+# polls land at +30s, +5m30s, +10m30s and +15m30s
 grep 'idle 5-hour window' "$RUN_DIR/auths/logs/main.log"
 $P/api.sh GET '/credentials/models?name=antigravity-keep.json'
 grep -v usage "$AGY_DIR/calls.log"
@@ -44,7 +44,7 @@ Proof:
 - The PATCH answers `{"status":"ok"}` and the file holds `"keep_five_hour_window_rolling":true`.
 - The keep file lists the stub's models, `claude-opus-5-5-high` first. On the second poll it logs `failed to start idle 5-hour window provider=antigravity model=claude-opus-5-5-high window=3p-5h error=status 404`: the ping went to the stub, which doesn't serve generation. The plain file, idle the same way, logs nothing.
 - On the CLI login's second idle poll (its first reading lands after agy's first minute), the log shows `started idle 5-hour window provider=antigravity model=gemini-4-neon-high window=gemini-5h`, the first `gemini-` line of the fake's `agy models`. `calls.log` shows `models`, then `--print OK --model gemini-4-neon-high --print-timeout 60s --output-format json`, then `conversations clean --yes 0b9d3f8e-4c1a-4f5e-9a51-2f0c6d7e8a90`.
-- The third poll reads every window idle again and nothing new starts.
+- The keep file doesn't start again on the third poll. The CLI login starts on the third poll, so showing it doesn't repeat takes a fourth poll at +15m30s.
 
 ## Gotchas
 
