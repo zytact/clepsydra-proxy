@@ -121,17 +121,25 @@ func findAgy() (string, error) {
 }
 
 func ReadCLIUsage(ctx context.Context) (CLIUsage, error) {
+	stdout, errRun := runAgy(ctx, cliUsageTimeout, "usage", "--json")
+	if errRun != nil {
+		return CLIUsage{}, errRun
+	}
+	return ParseCLIUsage(stdout)
+}
+
+func runAgy(ctx context.Context, timeout time.Duration, args ...string) ([]byte, error) {
 	agy, errFind := findAgy()
 	if errFind != nil {
-		return CLIUsage{}, ErrNoCLILogin
+		return nil, ErrNoCLILogin
 	}
 	home, errHome := os.UserHomeDir()
 	if errHome != nil {
-		return CLIUsage{}, fmt.Errorf("agy usage: resolve home directory: %w", errHome)
+		return nil, fmt.Errorf("agy %s: resolve home directory: %w", args[0], errHome)
 	}
-	runCtx, cancel := context.WithTimeout(ctx, cliUsageTimeout)
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(runCtx, agy, "usage", "--json")
+	cmd := exec.CommandContext(runCtx, agy, args...)
 	cmd.Dir = home
 	cmd.Env = append(os.Environ(), "AGY_CLI_DISABLE_AUTO_UPDATE=true")
 	cmd.WaitDelay = cliUsageWaitDelay
@@ -139,15 +147,15 @@ func ReadCLIUsage(ctx context.Context) (CLIUsage, error) {
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, errRun := cmd.Output()
-	if errRun != nil {
-		message := strings.TrimSpace(stderr.String())
-		if strings.Contains(message, "Please sign in") {
-			return CLIUsage{}, ErrNoCLILogin
-		}
-		if message == "" {
-			return CLIUsage{}, fmt.Errorf("agy usage: %w", errRun)
-		}
-		return CLIUsage{}, fmt.Errorf("agy usage: %s: %w", message, errRun)
+	if errRun == nil {
+		return stdout, nil
 	}
-	return ParseCLIUsage(stdout)
+	message := strings.TrimSpace(stderr.String())
+	if strings.Contains(message, "Please sign in") {
+		return stdout, ErrNoCLILogin
+	}
+	if message == "" {
+		return stdout, fmt.Errorf("agy %s: %w", args[0], errRun)
+	}
+	return stdout, fmt.Errorf("agy %s: %s: %w", args[0], message, errRun)
 }

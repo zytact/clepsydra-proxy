@@ -115,16 +115,18 @@ type Recorder struct {
 	store               *Store
 	globalProxy         func() string
 	antigravityCLIUsage func() *antigravity.CLIUsageSnapshot
+	observe             func([]Reading)
 	now                 func() time.Time
 	sources             map[string]usageSource
 }
 
-func NewRecorder(auths AuthLister, store *Store, globalProxy func() string, antigravityCLIUsage func() *antigravity.CLIUsageSnapshot) *Recorder {
+func NewRecorder(auths AuthLister, store *Store, globalProxy func() string, antigravityCLIUsage func() *antigravity.CLIUsageSnapshot, observe func([]Reading)) *Recorder {
 	return &Recorder{
 		auths:               auths,
 		store:               store,
 		globalProxy:         globalProxy,
 		antigravityCLIUsage: antigravityCLIUsage,
+		observe:             observe,
 		now:                 time.Now,
 		sources:             defaultSources(),
 	}
@@ -166,6 +168,9 @@ func (r *Recorder) Poll(ctx context.Context) {
 	}
 	if errPrune := r.store.Prune(r.now().Add(-Retention)); errPrune != nil {
 		log.WithError(errPrune).Warn("quota history: failed to prune old readings")
+	}
+	if r.observe != nil {
+		r.observe(readings)
 	}
 }
 

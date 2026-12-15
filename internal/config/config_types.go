@@ -361,6 +361,8 @@ type AntigravityConfig struct {
 	SkipRefreshOnTOSViolation bool `yaml:"skip-refresh-on-tos-violation,omitempty" json:"skip-refresh-on-tos-violation,omitempty"`
 
 	CLILoginQuota *bool `yaml:"cli-login-quota,omitempty" json:"cli-login-quota,omitempty"`
+
+	CLILoginKeepFiveHourWindowRolling bool `yaml:"cli-login-keep-five-hour-window-rolling,omitempty" json:"cli-login-keep-five-hour-window-rolling,omitempty"`
 }
 
 func (c AntigravityConfig) CLILoginQuotaEnabled() bool {

@@ -12,7 +12,9 @@ func (s *Service) startQuotaHistory(ctx context.Context) {
 	if dir == "" || s.coreManager == nil {
 		return
 	}
-	recorder := quotahistory.NewRecorder(s.coreManager, quotahistory.NewStore(dir), s.globalProxyURL, s.latestAntigravityCLIUsage)
+	starter := s.newFiveHourWindowStarter()
+	observe := func(readings []quotahistory.Reading) { starter.observe(ctx, readings) }
+	recorder := quotahistory.NewRecorder(s.coreManager, quotahistory.NewStore(dir), s.globalProxyURL, s.latestAntigravityCLIUsage, observe)
 	go recorder.Run(ctx)
 	log.Infof("quota history recorder started (interval=%s, dir=%s)", quotahistory.Interval, dir)
 }

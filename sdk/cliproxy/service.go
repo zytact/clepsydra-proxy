@@ -33,6 +33,7 @@ type Service struct {
 	cfg *config.Config
 
 	antigravityCLIRead  antigravityCLIUsageReader
+	antigravityCLIStart antigravityCLIWindowStarter
 	antigravityCLILoop  atomic.Pointer[antigravityCLILoginLoop]
 	antigravityCLIUsage atomic.Pointer[antigravity.CLIUsageSnapshot]
 
