@@ -1,5 +1,24 @@
 # Changelog
 
+## [8.1.27-clepsydra.2](https://github.com/zytact/clepsydra-proxy/compare/v8.1.27-clepsydra.1...v8.1.27-clepsydra.2) (2026-12-15)
+
+
+### Features
+
+* **quota-history:** keep opted-in accounts' 5-hour windows always counting down ([8a0509a](https://github.com/zytact/clepsydra-proxy/commit/8a0509aafe0b617e2937fc89faee8c607e63d992))
+* **quota-history:** start idle 5-hour windows on opted-in accounts ([bd86d00](https://github.com/zytact/clepsydra-proxy/commit/bd86d00507a13271cc032fb88098c18474989d63))
+
+
+### Bug Fixes
+
+* **logging:** print the quota window field ([23ba4c5](https://github.com/zytact/clepsydra-proxy/commit/23ba4c58bc919f8099169a35b5b9e50f3840cce0))
+* **quota-history:** give each idle-window ping its own session ([7069eb1](https://github.com/zytact/clepsydra-proxy/commit/7069eb1030fd6f34942cfd3397b504bdf9814607))
+* **quota-history:** keep 5-hour window pings working when a model is retired ([aec4bc7](https://github.com/zytact/clepsydra-proxy/commit/aec4bc7bac8fe14ab0ab68ed021aec989af1ee40))
+* **quota-history:** ping idle windows through the pinned executor, not operator verify ([d2c4a4e](https://github.com/zytact/clepsydra-proxy/commit/d2c4a4e6f9a1b2aada1d775a012f798363d55972))
+* **quota-history:** rename the window starter so it builds off Windows ([60933d4](https://github.com/zytact/clepsydra-proxy/commit/60933d48ee5cd8915ef99594ea11888841ecc8d8))
+* **quota:** pick the 5-hour window ping model from what the account serves ([4bdd5dd](https://github.com/zytact/clepsydra-proxy/commit/4bdd5dd3737a11a96c8bd924ef41e34591ba8dae))
+* **quota:** ping the first listed model instead of the first non-thinking one ([03e18f7](https://github.com/zytact/clepsydra-proxy/commit/03e18f713d2d4dd805b137e19de3330603b0f5d3))
+
 ## [8.1.27-clepsydra.1](https://github.com/zytact/clepsydra-proxy/compare/v8.1.8-clepsydra.4...v8.1.27-clepsydra.1) (2026-12-14)
 
 
