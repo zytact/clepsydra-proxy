@@ -27,7 +27,8 @@ type Builder struct {
 	// cfg holds the application configuration.
 	cfg *config.Config
 
-	antigravityCLIRead antigravityCLIUsageReader
+	antigravityCLIRead  antigravityCLIUsageReader
+	antigravityCLIStart antigravityCLIWindowStarter
 
 	// configPath is the path to the configuration file.
 	configPath string
@@ -218,6 +219,7 @@ func (b *Builder) WithLocalManagementPassword(password string) *Builder {
 
 func (b *Builder) WithAntigravityCLILogin() *Builder {
 	b.antigravityCLIRead = antigravity.ReadCLIUsage
+	b.antigravityCLIStart = antigravity.StartCLIWindow
 	return b
 }
 
@@ -355,6 +357,7 @@ func (b *Builder) Build() (*Service, error) {
 		appliedRoutingState:   appliedRoutingState,
 		serverOptions:         append([]api.ServerOption(nil), b.serverOptions...),
 		antigravityCLIRead:    b.antigravityCLIRead,
+		antigravityCLIStart:   b.antigravityCLIStart,
 	}
 	coreManager.SetLazyAntigravityCatalogResolver(service.ensureLazyAntigravityCatalog)
 	service.proxyPoolPublisher = helps.RegisterProxyPoolPublisher()

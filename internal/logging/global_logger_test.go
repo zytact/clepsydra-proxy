@@ -42,6 +42,24 @@ func TestLogFormatterPrintsVersionField(t *testing.T) {
 	}
 }
 
+func TestLogFormatterPrintsQuotaWindowField(t *testing.T) {
+	entry := log.NewEntry(log.New())
+	entry.Time = time.Date(2026, 12, 15, 22, 13, 47, 0, time.Local)
+	entry.Level = log.InfoLevel
+	entry.Message = "started idle 5-hour window"
+	entry.Data["provider"] = "antigravity"
+	entry.Data["window"] = "3p-5h"
+
+	formatted, errFormat := (&LogFormatter{}).Format(entry)
+	if errFormat != nil {
+		t.Fatalf("Format() error = %v", errFormat)
+	}
+
+	if line := string(formatted); !strings.Contains(line, "provider=antigravity window=3p-5h") {
+		t.Fatalf("formatted line %q missing window field", line)
+	}
+}
+
 func TestLogFormatterPrintsMediaForwardingFields(t *testing.T) {
 	entry := log.NewEntry(log.New())
 	entry.Time = time.Date(2026, 7, 25, 7, 36, 4, 0, time.Local)

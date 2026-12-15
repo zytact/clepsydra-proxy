@@ -42,12 +42,13 @@ func TestPollRecordsEachEnabledAccount(t *testing.T) {
 
 	now := time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
 	store := NewStore(t.TempDir())
+	var observed []Reading
 	recorder := NewRecorder(staticAuths{
 		{ID: "claude-a.json", Provider: "claude", Metadata: map[string]any{"access_token": "token-a", "email": "a@example.com"}},
 		{ID: "codex-b.json", Provider: "codex", Metadata: map[string]any{"access_token": "token-b"}},
 		{ID: "claude-off.json", Provider: "claude", Disabled: true, Metadata: map[string]any{"access_token": "token-c"}},
 		{ID: "gemini.json", Provider: "gemini", Metadata: map[string]any{"access_token": "token-d"}},
-	}, store, func() string { return "" }, nil)
+	}, store, func() string { return "" }, nil, func(readings []Reading) { observed = readings })
 	recorder.now = func() time.Time { return now }
 	recorder.sources = withURLs(map[string]string{"claude": server.URL, "codex": limited.URL})
 
@@ -73,6 +74,9 @@ func TestPollRecordsEachEnabledAccount(t *testing.T) {
 	if codex.Error != "usage request returned status 429" || len(codex.Windows) != 0 {
 		t.Fatalf("codex reading = %+v", codex)
 	}
+	if len(observed) != 2 || observed[0].AuthID != claude.AuthID || observed[1].AuthID != codex.AuthID {
+		t.Fatalf("observed = %+v, want the stored readings", observed)
+	}
 }
 
 func TestPollRecordsExpiredTokenWithoutRequest(t *testing.T) {
@@ -85,7 +89,7 @@ func TestPollRecordsExpiredTokenWithoutRequest(t *testing.T) {
 		ID:       "claude-a.json",
 		Provider: "claude",
 		Metadata: map[string]any{"access_token": "old", "expired": now.Add(-time.Hour).Format(time.RFC3339)},
-	}}, store, func() string { return "" }, nil)
+	}}, store, func() string { return "" }, nil, nil)
 	recorder.now = func() time.Time { return now }
 	recorder.sources = withURLs(map[string]string{"claude": server.URL})
 
@@ -130,7 +134,7 @@ func pollAntigravity(t *testing.T, account *auth.Auth, urls ...string) Reading {
 	t.Helper()
 	now := time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
 	store := NewStore(t.TempDir())
-	recorder := NewRecorder(staticAuths{account}, store, func() string { return "" }, nil)
+	recorder := NewRecorder(staticAuths{account}, store, func() string { return "" }, nil, nil)
 	recorder.now = func() time.Time { return now }
 	source := defaultSources()["antigravity"]
 	if len(urls) > 0 {
@@ -276,7 +280,7 @@ func TestPollReadsTheAntigravityCLILoginFromAgyUsage(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := NewStore(t.TempDir())
-			recorder := NewRecorder(staticAuths{account}, store, func() string { return "" }, func() *antigravity.CLIUsageSnapshot { return tc.snapshot })
+			recorder := NewRecorder(staticAuths{account}, store, func() string { return "" }, func() *antigravity.CLIUsageSnapshot { return tc.snapshot }, nil)
 			recorder.now = func() time.Time { return now }
 			source := defaultSources()["antigravity"]
 			source.urls = fixedURLs(upstream.URL)

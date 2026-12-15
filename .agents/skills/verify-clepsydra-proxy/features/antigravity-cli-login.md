@@ -25,7 +25,7 @@ While the Antigravity CLI (`agy`) on the proxy's machine is signed in, the proxy
 
 ## Driving it with a fake agy
 
-`launch.sh` gives the proxy a `PATH` of `$AGY_DIR` and the system bin dirs, with an `agy` in `$AGY_DIR` that reports signed out, so the real CLI never runs. `fake-agy.sh [--signed-out|--fail] [--installed]` replaces it: with no flag it prints a two-group usage, including a 1970 reset. `--installed` puts the fake at `$HOME_DIR/.local/bin/agy`, the default install path, and removes the one on `PATH`. Every fake run appends its time, working directory, `AGY_CLI_DISABLE_AUTO_UPDATE` value and arguments to `calls.log` next to the fake: `$AGY_DIR/calls.log`, or `$HOME_DIR/.local/bin/calls.log` after `--installed`.
+`launch.sh` gives the proxy a `PATH` of `$AGY_DIR` and the system bin dirs, with an `agy` in `$AGY_DIR` that reports signed out, so the real CLI never runs. `fake-agy.sh [--signed-out|--fail|--idle] [--installed]` replaces it: with no flag it prints a two-group usage, including a 1970 reset. `--idle` makes `gemini-5h` 0% used with a 1970 reset, which [five-hour-windows.md](five-hour-windows.md) uses. It answers `--print` with a fixed conversation id and `conversations clean` with success. `--installed` puts the fake at `$HOME_DIR/.local/bin/agy`, the default install path, and removes the one on `PATH`. Every fake run appends its time, working directory, `AGY_CLI_DISABLE_AUTO_UPDATE` value and arguments to `calls.log` next to the fake: `$AGY_DIR/calls.log`, or `$HOME_DIR/.local/bin/calls.log` after `--installed`.
 
 ```bash
 source /tmp/verify-clepsydra-proxy/session.env

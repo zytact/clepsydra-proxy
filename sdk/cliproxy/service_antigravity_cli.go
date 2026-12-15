@@ -17,6 +17,8 @@ const antigravityCLIPollInterval = time.Minute
 
 type antigravityCLIUsageReader func(ctx context.Context) (antigravity.CLIUsage, error)
 
+type antigravityCLIWindowStarter func(ctx context.Context, model string) error
+
 type antigravityCLILoginState string
 
 const (

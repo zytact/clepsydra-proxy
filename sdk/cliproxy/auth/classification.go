@@ -1,6 +1,10 @@
 package auth
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
+)
 
 const (
 	AuthKindAPIKey = "apikey"
@@ -231,6 +235,10 @@ func authHasOAuthMetadata(auth *Auth) bool {
 		return true
 	}
 	return false
+}
+
+func (a *Auth) IsAntigravityCLILogin() bool {
+	return a.Attributes[AttributeLoginSource] == antigravity.CLILoginSource
 }
 
 func (a *Auth) RoutingExcluded() bool {
