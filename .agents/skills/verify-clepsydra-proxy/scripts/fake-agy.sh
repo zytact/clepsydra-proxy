@@ -10,6 +10,7 @@ done
 body='case "$1" in
   --print) echo '"'"'{"conversation_id":"0b9d3f8e-4c1a-4f5e-9a51-2f0c6d7e8a90","status":"SUCCESS","response":"OK"}'"'"' ;;
   conversations) echo "Deleted 1 conversation(s)" ;;
+  models) printf '"'"'Fetching available models...\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)\ngemini-4-neon-high\tGemini 4 Neon (High)\n'"'"' ;;
   *) cat <<'"'"'JSON'"'"'
 {"conversation_id":"","status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","description":"Models within this group: Gemini 4 Neon","buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.78,"reset_time":"2030-01-01T00:00:00Z"},{"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h",'"$gemini_5h"'}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}
 JSON

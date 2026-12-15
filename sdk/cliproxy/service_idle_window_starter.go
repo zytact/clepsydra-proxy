@@ -7,7 +7,9 @@ import (
 
 	"github.com/MoeForge/moego/ojson"
 	"github.com/google/uuid"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/quotahistory"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
@@ -17,11 +19,13 @@ import (
 const keepFiveHourWindowRollingKey = "keep_five_hour_window_rolling"
 
 type fiveHourWindowStarter struct {
-	cliOptedIn func() bool
-	account    func(id string) (*coreauth.Auth, bool)
-	viaProxy   func(ctx context.Context, account *coreauth.Auth, model string) error
-	viaCLI     func(ctx context.Context, model string) error
-	idle       quotahistory.IdleTracker
+	cliOptedIn  func() bool
+	account     func(id string) (*coreauth.Auth, bool)
+	proxyModels func(authID string) []*registry.ModelInfo
+	cliModels   func(ctx context.Context) ([]string, error)
+	viaProxy    func(ctx context.Context, account *coreauth.Auth, model string) error
+	viaCLI      func(ctx context.Context, model string) error
+	idle        quotahistory.IdleTracker
 }
 
 func (s *Service) newFiveHourWindowStarter() *fiveHourWindowStarter {
@@ -30,9 +34,11 @@ func (s *Service) newFiveHourWindowStarter() *fiveHourWindowStarter {
 			cfg := s.currentConfig()
 			return cfg != nil && cfg.Antigravity.CLILoginKeepFiveHourWindowRolling
 		},
-		account:  s.coreManager.GetByID,
-		viaProxy: s.pingPinnedAccount,
-		viaCLI:   s.antigravityCLIStart,
+		account:     s.coreManager.GetByID,
+		proxyModels: registry.GetGlobalRegistry().GetModelsForClient,
+		cliModels:   antigravity.ListCLIModels,
+		viaProxy:    s.pingPinnedAccount,
+		viaCLI:      s.antigravityCLIStart,
 	}
 }
 
@@ -80,15 +86,20 @@ func (w *fiveHourWindowStarter) start(ctx context.Context, window quotahistory.I
 	if !ok || !w.optedIn(account) {
 		return
 	}
-	viaCLI := account.IsAntigravityCLILogin()
-	model := fiveHourWindowModel(account.Provider, window.WindowID, viaCLI)
-	entry := log.WithFields(log.Fields{"provider": account.Provider, "auth_index": window.AuthIndex, "window": window.WindowID, "model": model})
+	entry := log.WithFields(log.Fields{"provider": account.Provider, "auth_index": window.AuthIndex, "window": window.WindowID})
+	models, errModels := w.availableModels(ctx, account)
+	if errModels != nil {
+		entry.WithError(errModels).Warn("failed to list models to start idle 5-hour window")
+		return
+	}
+	model := windowModel(window.WindowID, models)
+	entry = entry.WithField("model", model)
 	if model == "" {
-		entry.Warn("no model is known to start this idle 5-hour window")
+		entry.Warn("no model this account serves counts against the idle 5-hour window")
 		return
 	}
 	var errStart error
-	if viaCLI {
+	if account.IsAntigravityCLILogin() {
 		errStart = w.viaCLI(ctx, model)
 	} else {
 		errStart = w.viaProxy(ctx, account, model)
@@ -100,25 +111,53 @@ func (w *fiveHourWindowStarter) start(ctx context.Context, window quotahistory.I
 	entry.Info("started idle 5-hour window")
 }
 
-func fiveHourWindowModel(provider, windowID string, viaCLI bool) string {
-	gemini := strings.HasPrefix(windowID, "gemini-")
-	thirdParty := strings.HasPrefix(windowID, "3p-")
+func (w *fiveHourWindowStarter) availableModels(ctx context.Context, account *coreauth.Auth) ([]*registry.ModelInfo, error) {
+	if !account.IsAntigravityCLILogin() {
+		return w.proxyModels(account.ID), nil
+	}
+	ids, errList := w.cliModels(ctx)
+	if errList != nil {
+		return nil, errList
+	}
+	models := make([]*registry.ModelInfo, 0, len(ids))
+	for _, id := range ids {
+		models = append(models, &registry.ModelInfo{ID: id})
+	}
+	return models, nil
+}
+
+func windowModel(windowID string, models []*registry.ModelInfo) string {
+	for _, model := range models {
+		if model != nil && answersInText(model) && countsAgainstWindow(windowID, upstreamModelID(model)) {
+			return model.ID
+		}
+	}
+	return ""
+}
+
+func answersInText(model *registry.ModelInfo) bool {
+	for _, modality := range model.SupportedOutputModalities {
+		if !strings.EqualFold(modality, "text") {
+			return false
+		}
+	}
+	return true
+}
+
+func upstreamModelID(model *registry.ModelInfo) string {
+	if model.MetadataModelID != "" {
+		return model.MetadataModelID
+	}
+	return model.ID
+}
+
+func countsAgainstWindow(windowID, modelID string) bool {
 	switch {
-	case provider == "claude":
-		return "claude-haiku-4-5-20251001"
-	case provider == "codex":
-		return "gpt-5.6-luna"
-	case provider != "antigravity":
-		return ""
-	case gemini && viaCLI:
-		return "gemini-4-neon-low"
-	case gemini:
-		return "gemini-3.8-flash-high"
-	case thirdParty && viaCLI:
-		return "claude-sonnet-5-5-low"
-	case thirdParty:
-		return "claude-sonnet-4-6"
+	case strings.HasPrefix(windowID, "gemini-"):
+		return strings.HasPrefix(modelID, "gemini-")
+	case strings.HasPrefix(windowID, "3p-"):
+		return strings.HasPrefix(modelID, "claude-") || strings.HasPrefix(modelID, "gpt-")
 	default:
-		return ""
+		return true
 	}
 }
