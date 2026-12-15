@@ -1158,7 +1158,8 @@ oauth:
   # Set "keep_five_hour_window_rolling": true in a Claude, Codex or Antigravity auth file
   # (or PATCH /v8/management/credentials/fields) to keep that account's 5-hour window rolling.
   # When quota history reads the window idle twice in a row, the proxy starts it with one tiny
-  # request on the cheapest model, so a fresh window is always counting down. Off unless set.
+  # request on a model the account serves, preferring one without thinking, so a fresh window is
+  # always counting down. Off unless set.
 
   # Global OAuth model name aliases (per channel)
   # These aliases rename model IDs for both model listing and request routing.
@@ -1420,7 +1421,7 @@ oauth:
 
       # Start the Antigravity CLI login's idle 5-hour windows, as `keep_five_hour_window_rolling`
       # does for an auth file (see auth-dir above). The CLI login has no auth file, so it opts in here.
-      # The proxy runs `agy --print OK` on the cheapest model, then deletes that conversation.
+      # The proxy runs `agy --print OK` on a model from `agy models`, then deletes that conversation.
       # cli-login-keep-five-hour-window-rolling: false
 
       # Signature cache validation for thinking blocks (Antigravity/Claude).

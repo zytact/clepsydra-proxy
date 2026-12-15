@@ -4802,7 +4802,7 @@ func modelSupportsTextProbeModalities(info *registry.ModelInfo) bool {
 	return true
 }
 
-func selectVerifyInferenceModel(models []*registry.ModelInfo) string {
+func SelectVerifyInferenceModel(models []*registry.ModelInfo) string {
 	var nonThinking, zeroAllowed, firstText, textModalityFallback, fallback string
 	for _, info := range models {
 		if info == nil {
@@ -4857,7 +4857,7 @@ func resolveVerifyInferenceRouteModel(auth *Auth, provider, model string) (strin
 		return routeModel, nil
 	}
 	if auth != nil {
-		if selected := selectVerifyInferenceModel(registry.GetGlobalRegistry().GetModelsForClient(auth.ID)); selected != "" {
+		if selected := SelectVerifyInferenceModel(registry.GetGlobalRegistry().GetModelsForClient(auth.ID)); selected != "" {
 			return selected, nil
 		}
 	}

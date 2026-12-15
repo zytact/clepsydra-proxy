@@ -31,7 +31,7 @@ func runFakeAgy(logPath string) int {
 	}
 	defer func() { _ = log.Close() }()
 	_, _ = fmt.Fprintln(log, strings.Join(os.Args[1:], " "))
-	if len(os.Args) > 1 && os.Args[1] == "--print" {
+	if len(os.Args) > 1 && (os.Args[1] == "--print" || os.Args[1] == "models") {
 		fmt.Print(os.Getenv(fakeAgyOutputEnv))
 		if os.Getenv(fakeAgyExitEnv) != "" {
 			return 1
@@ -134,5 +134,25 @@ func TestStartCLIWindowNeverPassesANonUUIDToClean(t *testing.T) {
 
 	if calls := fakeAgyCalls(t, logPath); len(calls) != 1 {
 		t.Fatalf("agy calls = %q, want only the ping", calls)
+	}
+}
+
+func TestListCLIModelsReadsTheIDOfEachListedModel(t *testing.T) {
+	installFakeAgy(t, "Available models:\r\ngemini-4-neon-high\tGemini 4 Neon (High)\r\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)\r\n", false)
+
+	models, errList := ListCLIModels(context.Background())
+	if errList != nil {
+		t.Fatal(errList)
+	}
+	if strings.Join(models, ",") != "gemini-4-neon-high,claude-opus-5-5-low" {
+		t.Fatalf("models = %q", models)
+	}
+}
+
+func TestListCLIModelsFailsWhenAgyListsNothing(t *testing.T) {
+	installFakeAgy(t, "", false)
+
+	if models, errList := ListCLIModels(context.Background()); errList == nil {
+		t.Fatalf("ListCLIModels returned %q with no error for an empty listing", models)
 	}
 }

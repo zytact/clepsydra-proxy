@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/MoeForge/moego/json"
@@ -14,12 +15,30 @@ const (
 	cliPingTimeout      = 2 * time.Minute
 	cliPingPrintTimeout = "60s"
 	cliCleanTimeout     = time.Minute
+	cliModelsTimeout    = time.Minute
 )
 
 type cliPrintResult struct {
 	ConversationID string `json:"conversation_id"`
 	Status         string `json:"status"`
 	Error          string `json:"error"`
+}
+
+func ListCLIModels(ctx context.Context) ([]string, error) {
+	stdout, errList := runAgy(ctx, cliModelsTimeout, "models")
+	if errList != nil {
+		return nil, errList
+	}
+	var models []string
+	for _, line := range strings.Split(string(stdout), "\n") {
+		if id, _, listed := strings.Cut(strings.TrimSpace(line), "\t"); listed && id != "" {
+			models = append(models, id)
+		}
+	}
+	if len(models) == 0 {
+		return nil, errors.New("agy models listed no models")
+	}
+	return models, nil
 }
 
 func StartCLIWindow(ctx context.Context, model string) error {
