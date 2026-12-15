@@ -2,13 +2,18 @@ package cliproxy
 
 import (
 	"context"
+	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/quotahistory"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 )
 
 type windowStart struct {
@@ -142,5 +147,70 @@ func TestFiveHourWindowModelPicksTheCheapestModelPerWindow(t *testing.T) {
 		if got := fiveHourWindowModel(tc.provider, tc.windowID, tc.viaCLI); got != tc.want {
 			t.Errorf("fiveHourWindowModel(%q, %q, %v) = %q, want %q", tc.provider, tc.windowID, tc.viaCLI, got, tc.want)
 		}
+	}
+}
+
+type pingRecordingExecutor struct {
+	authIDs  []string
+	models   []string
+	payloads []string
+}
+
+func (e *pingRecordingExecutor) Identifier() string { return "claude" }
+
+func (e *pingRecordingExecutor) Execute(_ context.Context, auth *coreauth.Auth, req cliproxyexecutor.Request, opts cliproxyexecutor.Options) (cliproxyexecutor.Response, error) {
+	e.authIDs = append(e.authIDs, auth.ID)
+	e.models = append(e.models, req.Model)
+	e.payloads = append(e.payloads, string(opts.OriginalRequest))
+	return cliproxyexecutor.Response{Payload: []byte(`{}`)}, nil
+}
+
+func (e *pingRecordingExecutor) ExecuteStream(context.Context, *coreauth.Auth, cliproxyexecutor.Request, cliproxyexecutor.Options) (*cliproxyexecutor.StreamResult, error) {
+	return nil, nil
+}
+
+func (e *pingRecordingExecutor) Refresh(_ context.Context, auth *coreauth.Auth) (*coreauth.Auth, error) {
+	return auth, nil
+}
+
+func (e *pingRecordingExecutor) CountTokens(context.Context, *coreauth.Auth, cliproxyexecutor.Request, cliproxyexecutor.Options) (cliproxyexecutor.Response, error) {
+	return cliproxyexecutor.Response{}, nil
+}
+
+func (e *pingRecordingExecutor) HttpRequest(context.Context, *coreauth.Auth, *http.Request) (*http.Response, error) {
+	return nil, nil
+}
+
+func TestPingPinnedAccountSendsOnePromptToThatAccountOnly(t *testing.T) {
+	const model = "claude-haiku-4-5-20251001"
+	mgr := coreauth.NewManager(nil, nil, nil)
+	mgr.SetConfig(&config.Config{})
+	executor := &pingRecordingExecutor{}
+	mgr.RegisterExecutor(executor)
+	var target *coreauth.Auth
+	for _, id := range []string{t.Name() + "-other", t.Name() + "-target"} {
+		registered, errRegister := mgr.Register(t.Context(), &coreauth.Auth{ID: id, Provider: "claude", Status: coreauth.StatusActive, Metadata: map[string]any{"access_token": "token"}})
+		if errRegister != nil {
+			t.Fatal(errRegister)
+		}
+		t.Cleanup(func() { GlobalModelRegistry().UnregisterClient(registered.ID) })
+		GlobalModelRegistry().RegisterClient(registered.ID, "claude", []*registry.ModelInfo{{ID: model}})
+		target = registered
+	}
+	s := &Service{cfg: &config.Config{}, coreManager: mgr}
+
+	for range 3 {
+		if errPing := s.pingPinnedAccount(t.Context(), target, model); errPing != nil {
+			t.Fatal(errPing)
+		}
+	}
+
+	for i, authID := range executor.authIDs {
+		if authID != target.ID || executor.models[i] != model || !strings.Contains(executor.payloads[i], `"text":"OK"`) {
+			t.Fatalf("ping %d ran on %s with model %s and payload %s", i, authID, executor.models[i], executor.payloads[i])
+		}
+	}
+	if len(executor.authIDs) != 3 {
+		t.Fatalf("executor ran %d times, want 3", len(executor.authIDs))
 	}
 }
