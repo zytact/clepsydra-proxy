@@ -23,6 +23,7 @@ const (
 	AttributeCodexDisableCloaking        = "codex_disable_cloaking"
 	AttributeCodexDisableImageGeneration = "codex_disable_image_generation"
 	AttributeConfigIndex                 = "config_index"
+	AttributeConfiguredAccountID         = "configured_account_id"
 	AttributeHTTPToWebsockets            = "http_to_websockets"
 	AttributeLoginSource                 = "login_source"
 	AttributePath                        = "path"
@@ -31,6 +32,12 @@ const (
 	AttributeSourceBackend               = "source_backend"
 	AttributeWeight                      = "weight"
 )
+
+// ConfiguredAccountID returns the optional operator-configured logical account
+// identifier for configured API keys.
+func (a *Auth) ConfiguredAccountID() string {
+	return authAttribute(a, AttributeConfiguredAccountID)
+}
 
 // AuthKind returns the credential kind using explicit metadata first and legacy
 // field-shape fallbacks second.
