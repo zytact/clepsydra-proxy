@@ -60,8 +60,8 @@ func TestPublishCatalogBytesPreservesAndYieldsClaude56(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publishCatalogBytes(payloadWithout56); err != nil {
-		t.Fatalf("publishCatalogBytes without 5.6: %v", err)
+	if _, errPublish := publishCatalogBytes(payloadWithout56); errPublish != nil {
+		t.Fatalf("publishCatalogBytes without 5.6: %v", errPublish)
 	}
 
 	got := GetClaudeModels()
@@ -89,8 +89,8 @@ func TestPublishCatalogBytesPreservesAndYieldsClaude56(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publishCatalogBytes(payloadWith56); err != nil {
-		t.Fatalf("publishCatalogBytes with upstream 5.6: %v", err)
+	if _, errPublish := publishCatalogBytes(payloadWith56); errPublish != nil {
+		t.Fatalf("publishCatalogBytes with upstream 5.6: %v", errPublish)
 	}
 
 	gotUpstream := GetClaudeModels()
@@ -107,8 +107,8 @@ func TestPublishCatalogBytesPreservesAndYieldsClaude56(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := publishCatalogBytes(payloadEmpty); err != nil {
-		t.Fatalf("publishCatalogBytes empty claude: %v", err)
+	if _, errPublish := publishCatalogBytes(payloadEmpty); errPublish != nil {
+		t.Fatalf("publishCatalogBytes empty claude: %v", errPublish)
 	}
 	if len(GetClaudeModels()) != 0 {
 		t.Fatalf("expected empty claude section to stay empty, got %d", len(GetClaudeModels()))

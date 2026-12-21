@@ -31,49 +31,32 @@ func appendMissingClaude56Models(models []*ModelInfo) []*ModelInfo {
 	out := make([]*ModelInfo, 0, len(models)+2)
 	out = append(out, models...)
 	if !hasOpus {
-		out = append(out, claudeOpus56ModelInfo())
+		out = append(out, claude56ModelInfo(
+			claudeOpus56ModelID,
+			"Claude Opus 5.6",
+			"For long-running agentic coding and knowledge work",
+		))
 	}
 	if !hasSonnet {
-		out = append(out, claudeSonnet56ModelInfo())
+		out = append(out, claude56ModelInfo(
+			claudeSonnet56ModelID,
+			"Claude Sonnet 5.6",
+			"The best combination of speed and intelligence",
+		))
 	}
 	return out
 }
 
-func claudeOpus56ModelInfo() *ModelInfo {
+func claude56ModelInfo(id, displayName, description string) *ModelInfo {
 	webSearch := true
 	return &ModelInfo{
-		ID:                  claudeOpus56ModelID,
+		ID:                  id,
 		Object:              "model",
 		Created:             claude56CreatedUnix,
 		OwnedBy:             "anthropic",
 		Type:                "claude",
-		DisplayName:         "Claude Opus 5.6",
-		Description:         "For long-running agentic coding and knowledge work",
-		ContextLength:       1000000,
-		MaxCompletionTokens: 128000,
-		NativeCapabilities: &NativeCapabilities{
-			WebSearch: &webSearch,
-		},
-		Thinking: &ThinkingSupport{
-			ZeroAllowed:    false,
-			DynamicAllowed: true,
-			Levels:         []string{"low", "medium", "high", "xhigh", "max"},
-		},
-		SupportedInputModalities:  []string{"text", "image"},
-		SupportedOutputModalities: []string{"text"},
-	}
-}
-
-func claudeSonnet56ModelInfo() *ModelInfo {
-	webSearch := true
-	return &ModelInfo{
-		ID:                  claudeSonnet56ModelID,
-		Object:              "model",
-		Created:             claude56CreatedUnix,
-		OwnedBy:             "anthropic",
-		Type:                "claude",
-		DisplayName:         "Claude Sonnet 5.6",
-		Description:         "The best combination of speed and intelligence",
+		DisplayName:         displayName,
+		Description:         description,
 		ContextLength:       1000000,
 		MaxCompletionTokens: 128000,
 		NativeCapabilities: &NativeCapabilities{
