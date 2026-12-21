@@ -948,7 +948,7 @@ func extractClaudeConfig(body []byte) ThinkingConfig {
 func extractClaudeConfigFromGetter(get func(string) ojson.Result) ThinkingConfig {
 	thinkingNode := get("thinking")
 	thinkingType := get("thinking.type").String()
-	if thinkingType == "disabled" {
+	if thinkingType == "disabled" || thinkingType == "between_tools" {
 		return ThinkingConfig{Mode: ModeNone, Budget: 0}
 	}
 	if !thinkingNode.Exists() || thinkingNode.Type == ojson.Null || thinkingType == "adaptive" || thinkingType == "auto" {
