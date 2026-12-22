@@ -1,5 +1,24 @@
 # Changelog
 
+## [8.1.35-clepsydra.2](https://github.com/zytact/clepsydra-proxy/compare/v8.1.35-clepsydra.1...v8.1.35-clepsydra.2) (2026-12-22)
+
+
+### Features
+
+* **claude:** enable native web search for Opus and Sonnet models ([2d404a5](https://github.com/zytact/clepsydra-proxy/commit/2d404a554495540ab333d0c707b37098118b518b))
+* **claude:** support Opus 5.6 and Sonnet 5.6 model capabilities ([efdb48a](https://github.com/zytact/clepsydra-proxy/commit/efdb48a10139e23b298fa05c2b6674df03007e89))
+* **registry:** add claude opus and sonnet 5.6 models ([57158e1](https://github.com/zytact/clepsydra-proxy/commit/57158e1cc912b5e571155e643657a84907ea12f3))
+
+
+### Bug Fixes
+
+* **claude:** preserve thinking on provider-prefixed 5.6 tool requests ([589d488](https://github.com/zytact/clepsydra-proxy/commit/589d488f9cad733228a35dc40556f984198be25a))
+
+
+### Reverts
+
+* drop the fork's Claude 5.6 support in favor of upstream ([be381b6](https://github.com/zytact/clepsydra-proxy/commit/be381b6a00561fe87c75788bb5d43b3ecb3135ae))
+
 ## [8.1.35-clepsydra.1](https://github.com/zytact/clepsydra-proxy/compare/v8.1.27-clepsydra.2...v8.1.35-clepsydra.1) (2026-12-21)
 
 
