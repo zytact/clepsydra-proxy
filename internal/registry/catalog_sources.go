@@ -395,7 +395,6 @@ func publishCatalogBytes(data []byte) ([]string, error) {
 	if len(parsed.Meta) == 0 && old != nil {
 		parsed.Meta = old.Meta
 	}
-	parsed.Claude = appendMissingClaude56Models(parsed.Claude)
 	parsed.ApplyCodexEffortUpdates(modelsCatalogStore.codex)
 	modelsCatalogStore.data = &parsed
 	modelsCatalogStore.mu.Unlock()

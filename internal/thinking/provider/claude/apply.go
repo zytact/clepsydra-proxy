@@ -177,9 +177,6 @@ func (a *Applier) effectiveMaxTokensDoc(doc *ojson.Doc, modelInfo *registry.Mode
 func applyCompatibleClaudeDoc(doc *ojson.Doc, config thinking.ThinkingConfig) error {
 	switch config.Mode {
 	case thinking.ModeNone:
-		if doc.Get("thinking.type").String() == "between_tools" {
-			return nil
-		}
 		disableThinkingDoc(doc, nil)
 		return nil
 	case thinking.ModeAuto:
