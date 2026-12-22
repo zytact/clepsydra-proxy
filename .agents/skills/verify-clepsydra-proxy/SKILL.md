@@ -52,6 +52,8 @@ $P/fake-claude.sh gamma --expired --offline      # every upstream dial fails, as
 rm /tmp/verify-clepsydra-proxy/run/auths/claude-gamma.json   # the watcher drops the account
 ```
 
+`claude-stub.py <port> <request-log>` is a local stand-in for the Claude Messages API that logs what the proxy sends upstream. [features/claude-5-6.md](features/claude-5-6.md) shows it.
+
 The watcher picks up auth file changes within a second. Logs:
 
 - `/tmp/verify-clepsydra-proxy/run/auths/logs/main.log`: the structured log, with refresh attempts and background loops.
